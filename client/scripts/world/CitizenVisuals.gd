@@ -19,6 +19,13 @@ static func profile(avatar: String) -> Dictionary:
 		var adults: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://config/citizen_adult_actions.json"))
 		if adults is Dictionary:
 			_catalog.merge(adults, true)
+		var directions: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://config/citizen_directional_actions.json"))
+		if directions is Dictionary:
+			for avatar_key: String in directions:
+				for field: String in directions[avatar_key]:
+					if not _catalog[avatar_key].has(field):
+						_catalog[avatar_key][field] = {}
+					_catalog[avatar_key][field].merge(directions[avatar_key][field], true)
 		var care_path := "res://assets/pixel_art/citizens/aster_care_v1.png"
 		var care_texture := load(care_path) as Texture2D
 		var care_image := care_texture.get_image() if care_texture != null else null

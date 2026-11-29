@@ -9,6 +9,29 @@ from app.domain.models.entity import Entity, EntityKind
 from app.domain.models.needs import NeedsState
 from app.domain.models.world import TerrainType
 from app.infrastructure.repositories.world_repository import InMemoryWorldRepository
+from app.domain.models.structure import Structure, StructureType
+
+
+def test_wildlife_respects_whole_building_footprint_and_bridge():
+    world = WorldGenerator.generate_flat_world(8, 8)
+    world.resources.clear()
+    house = Structure(structure_type=StructureType.SHELTER, x=4, y=4, builder_id='test', work_required=1, footprint_version=2)
+    world.structures[str(house.id)] = house
+    assert not AnimalService._can_enter(world, 3, 3)
+    bridge = Structure(structure_type=StructureType.BRIDGE, x=6, y=4, builder_id='test', work_required=1)
+    world.structures[str(bridge.id)] = bridge
+    assert AnimalService._can_enter(world, 6, 4)
+
+
+def test_regroup_does_not_merge_unrelated_herds():
+    world = WorldGenerator.generate_flat_world(16, 16)
+    world.resources.clear()
+    deer = Entity(kind=EntityKind.ANIMAL, name='A', x=2, y=2, metadata={'species':'deer', 'herd_id':'A'})
+    other = Entity(kind=EntityKind.ANIMAL, name='B', x=8, y=2, metadata={'species':'deer', 'herd_id':'B'})
+    world.entities = {str(deer.id): deer, str(other.id): other}
+    repository = InMemoryWorldRepository()
+    repository.save(world)
+    assert not AnimalService(repository)._regroup(world, deer, 'deer', 1)
 
 
 def test_deer_ruminates_when_safe_but_hunger_preempts_comfort() -> None:

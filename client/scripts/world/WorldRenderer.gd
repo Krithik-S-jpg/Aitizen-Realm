@@ -431,6 +431,8 @@ var _entity_target_positions: Dictionary = {}
 var _entity_motion_amounts: Dictionary = {}
 var _entity_stride_distances: Dictionary = {}
 var _entity_facing: Dictionary = {}
+var _entity_back: Dictionary = {}
+var _entity_turns: Dictionary = {}
 var _entity_segment_starts: Dictionary = {}
 var _entity_segment_elapsed: Dictionary = {}
 var _movement_interval := 1.0
@@ -698,6 +700,8 @@ func update_entities(entities: Array) -> void:
 			_entity_motion_amounts.erase(key)
 			_entity_stride_distances.erase(key)
 			_entity_facing.erase(key)
+			_entity_back.erase(key)
+			_entity_turns.erase(key)
 			_crowd_offsets.erase(key)
 			_entity_stopping.erase(key)
 			_action_clocks.erase(key)
@@ -794,6 +798,11 @@ func _process(delta: float) -> void:
 
 func _record_visual_motion(entity_id: String, previous: Vector2, next: Vector2) -> void:
 	var displacement := _map_vector_to_local(next) - _map_vector_to_local(previous)
+	if absf(displacement.y) > 0.10:
+		var back := displacement.y < 0
+		if _entity_back.has(entity_id) and bool(_entity_back[entity_id]) != back:
+			_entity_turns[entity_id] = _visual_seconds
+		_entity_back[entity_id] = back
 	_entity_stride_distances[entity_id] = float(_entity_stride_distances.get(entity_id, 0.0)) + displacement.length()
 	if absf(displacement.x) > 0.10:
 		_entity_facing[entity_id] = -1.0 if displacement.x < 0.0 else 1.0
@@ -2026,7 +2035,17 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 		var swim_row: int = CITIZEN_AQUATIC_ROWS.get(str(entity.get("avatar_id", "scout")), 0)
 		_water_asset(_swim_texture, int(_visual_seconds * 8) % 6, swim_row, 6, 8, Vector2(0, -13), Vector2(100, 100))
 	else:
-		_draw_agent_sprite(Vector2.ZERO, "move" if travel_mode == "boat" else "carry" if carrying_wood else action, phase, str(entity.get("visual_avatar", entity.get("avatar_id", "scout"))))
+		var avatar := str(entity.get("visual_avatar", entity.get("avatar_id", "scout")))
+		var pose := "move" if travel_mode == "boat" else "carry" if carrying_wood else action
+		var back := bool(_entity_back.get(entity_key, false))
+		if travel_mode == "walk" and action == "move":
+			if back and CitizenVisuals.has_native_action(avatar, pose + "_back"):
+				pose += "_back"
+			var elapsed := _visual_seconds - float(_entity_turns.get(entity_key, -10.0))
+			if not carrying_wood and elapsed < .24 and CitizenVisuals.has_native_action(avatar, "turn"):
+				pose = "turn"
+				phase = clampf(elapsed / .24 if back else 1.0 - elapsed / .24, 0, .999)
+		_draw_agent_sprite(Vector2.ZERO, pose, phase, avatar)
 	if travel_mode == "swim":
 		_canvas().draw_set_transform(base, 0.0, Vector2(facing, 1))
 		_canvas().draw_arc(Vector2(0, -5), 24 + sin(phase * 5) * 3, 0, PI, 20, Color("a8dfe6"), 2)
@@ -2175,8 +2194,9 @@ func _speech_bubble_style() -> StyleBoxFlat:
 func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id := "scout") -> void:
 	var identity_frames := CitizenVisuals.action_frames(avatar_id, action)
 	if not identity_frames.is_empty():
-		var cycle := 0.8 if action in ["move", "carry", "walk", "run"] else 2.4 if action in ["sleep", "rest", "idle"] else 1.2
-		var frame: Array = identity_frames[animation_frame(phase, identity_frames.size(), cycle)]
+		var cycle := 0.8 if action in ["move", "move_back", "carry", "carry_back", "walk", "run"] else 2.4 if action in ["sleep", "rest", "idle"] else 1.2
+		var frame_index := mini(int(phase * identity_frames.size()), identity_frames.size()-1) if action == "turn" else animation_frame(phase, identity_frames.size(), cycle)
+		var frame: Array = identity_frames[frame_index]
 		var ratio := CitizenVisuals.scale_for(avatar_id, action)
 		var source := Rect2(frame[0], frame[1], frame[2], frame[3])
 		# Very small chest expansion, anchored at the existing foot pivot.

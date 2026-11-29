@@ -824,6 +824,7 @@ class AnimalService:
             and entity.id != animal.id
             and entity.kind == EntityKind.ANIMAL
             and str(entity.metadata.get("species", "")) == species
+            and (not animal.metadata.get("herd_id") or entity.metadata.get("herd_id") == animal.metadata.get("herd_id"))
             and 25 < animal.distance_squared_to(entity.x, entity.y) <= 100
         ]
         if not companions:
@@ -1122,9 +1123,8 @@ class AnimalService:
         if tile is None or not tile.walkable:
             return False
         if any(
-            structure.x == x
-            and structure.y == y
-            and structure.structure_type != StructureType.ROAD
+            (x, y) in structure.footprint
+            and structure.structure_type not in {StructureType.ROAD, StructureType.BRIDGE}
             for structure in world.structures.values()
         ):
             return False
