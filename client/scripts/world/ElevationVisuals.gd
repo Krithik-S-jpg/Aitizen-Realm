@@ -37,16 +37,18 @@ static func faces(renderer, at: Vector2i, center: Vector2) -> void:
 		var waterfall := str(tile.get("terrain","")).to_lower() in ["water","ocean"] and str(neighbor.get("terrain","")).to_lower() in ["water","ocean"]
 		var ramps: Array = tile.get("metadata",{}).get("ramps",[])
 		if waterfall:
-			renderer._canvas().draw_colored_polygon(face,Color(.21,.60,.69,.83))
+			renderer._canvas().draw_polygon(face,PackedColorArray([Color(.30,.66,.72,.82),Color(.30,.66,.72,.82),Color(.15,.43,.52,.90),Color(.15,.43,.52,.90)]))
 			for stream: int in range(6):
 				var p := a.lerp(b,(stream+.5)/6.0)
 				var phase := fposmod(float(renderer._visual_seconds)*.8+stream*.17,1)
-				renderer._canvas().draw_line(p+down*phase,p+down*minf(1,phase+.32),Color(.73,.89,.85,.6),2)
+				var fade := sin(phase*PI)
+				renderer._canvas().draw_line(p+down*phase,p+down*minf(1,phase+.32),Color(.73,.89,.85,fade*.6),2)
 			renderer._canvas().draw_line(a+down,b+down,Color(.8,.9,.85,.7),3)
 			if renderer._quality_detail_cap > 0:
-				for foam: int in range(5):
+				var foam_count := 5
+				for foam: int in range(foam_count):
 					var spread := fposmod(float(renderer._visual_seconds)*.35+foam*.21,1.0)
-					var landing := (a+down).lerp(b+down,(foam+.5)/5.0)+Vector2(0,spread*7)
+					var landing := (a+down).lerp(b+down,(foam+.5)/float(foam_count))+Vector2(0,spread*7)
 					renderer._canvas().draw_arc(landing,2+spread*5,0,PI,7,Color(.79,.89,.84,(1-spread)*.38),1)
 		else:
 			# A continuous biome-matched lip avoids grassy teeth on snow and rock.
@@ -54,6 +56,12 @@ static func faces(renderer, at: Vector2i, center: Vector2) -> void:
 			var lip: Color = renderer.TERRAIN_COLORS.get(terrain,Color("859268"))
 			renderer._canvas().draw_line(a,b,lip.darkened(.12),2.0)
 			renderer._canvas().draw_line(a+down,b+down,Color(.12,.16,.12,.20),2.0)
+			# Sparse mineral seams give the connected face depth without repeated slabs.
+			for seam: int in range(mini(drop,3)):
+				var fraction := (seam+.6)/float(drop+1)
+				var start := a.lerp(b,.12)+down*fraction
+				var finish := a.lerp(b,.85)+down*(fraction+.035)
+				renderer._canvas().draw_line(start,finish,Color(.20,.23,.19,.17),1)
 		if [at.x+delta.x,at.y+delta.y] in ramps:
 			var top := a.lerp(b,.5)
 			var bottom: Vector2 = renderer.ground_to_local(at+delta)

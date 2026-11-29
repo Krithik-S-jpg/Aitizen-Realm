@@ -68,6 +68,7 @@ var _occupied_homes: Dictionary = {}
 var _crowd_offsets: Dictionary = {}
 var _crowd_targets: Dictionary = {}
 var _entity_stopping: Dictionary = {}
+var _action_clocks: Dictionary = {}
 var _speech_style: StyleBoxFlat
 const CohesiveArt = preload("res://scripts/world/CohesiveArt.gd")
 var _resource_atlas: Texture2D
@@ -648,6 +649,9 @@ func update_entities(entities: Array) -> void:
 		if str(entity.get("action", "idle")).to_lower() in ["move", "wander", "patrol", "regroup", "return_home", "seek_water", "seek_shelter", "seek_weather_shelter", "forage", "flee", "chase", "hunt", "feed", "graze", "drink", "root", "chop", "gather", "pluck", "build", "craft", "sleep", "migrate", "follow_parent", "care_young", "nest"]:
 			_has_action_animation = true
 		var key := str(entity.get("id", "%s,%s" % [entity.get("x", 0), entity.get("y", 0)]))
+		var action_name := str(entity.get("action", "idle")).to_lower()
+		if _action_clocks.get(key, {}).get("action", "") != action_name:
+			_action_clocks[key] = {"action":action_name,"started":_visual_seconds}
 		var target := Vector2(float(entity.get("x", 0)), float(entity.get("y", 0)))
 		var speech: Dictionary = entity.get("metadata", {}).get("speech", {})
 		if not speech.is_empty() and _speech_cues.get(key, {}).get("id", "") != speech.get("id", ""):
@@ -696,6 +700,7 @@ func update_entities(entities: Array) -> void:
 			_entity_facing.erase(key)
 			_crowd_offsets.erase(key)
 			_entity_stopping.erase(key)
+			_action_clocks.erase(key)
 	if _is_dynamic_layer:
 		_ordered_entities = _entities.duplicate()
 		_ordered_entities.sort_custom(_sort_resources)
@@ -1993,10 +1998,12 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 	var phase := _visual_seconds + float(abs(str(entity.get("id", "")).hash()) % 19)
 	if action == "move":
 		phase = float(_entity_stride_distances.get(entity_key, 0.0)) / 40.0 * 0.8
-	# Keep the walking cycle while carrying; the carry atlas has only one pose.
+	# Travel cycles follow ground distance; work starts at the beginning of its action.
+	if action in ["chop", "gather", "pluck", "mine", "build", "craft"]:
+		phase = _visual_seconds - float(_action_clocks.get(entity_key,{}).get("started",_visual_seconds))
 	var working := action in ["chop", "gather", "pluck", "mine", "build", "craft"]
 	# Resting feet remain grounded; walking phase follows measured distance.
-	var bob := sin(phase * 1.8) * .65 if working else 0.0
+	var bob := (1.0-cos(phase * TAU / 1.2)) * .35 if working else 0.0
 	var weather_shiver := sin(_visual_seconds * 19.0 + tile_center.y) * 0.75 if _temperature_c < 3.0 else 0.0
 	var base := tile_center + Vector2(weather_shiver, 3 + bob)
 	var is_player: bool = "player" in entity.get("tags", [])
@@ -2134,7 +2141,10 @@ func _draw_work_feedback(entity: Dictionary, action: String, phase: float) -> vo
 		tint = Color("9fce78")
 	# Fixed-cost world-space flecks; no particles/nodes allocated per frame.
 	for index: int in range(4):
-		var age := fposmod(phase * 1.25 + float(index) * 0.23, 1.0)
+		var age := fposmod(phase / 1.2 - .48, 1.0)
+		if age > .35:
+			continue
+		age /= .35
 		var offset := Vector2((float(index) - 1.5) * age * 13.0, -sin(age * PI) * 15.0)
 		_canvas().draw_circle(origin + Vector2(0, -8) + offset, 1.6 - age * 0.7, Color(tint, (1.0 - age) * 0.85))
 
@@ -2169,7 +2179,10 @@ func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id :
 		var frame: Array = identity_frames[animation_frame(phase, identity_frames.size(), cycle)]
 		var ratio := CitizenVisuals.scale_for(avatar_id, action)
 		var source := Rect2(frame[0], frame[1], frame[2], frame[3])
-		var destination := Rect2(base + Vector2(float(frame[4]), -float(frame[3])) * ratio, source.size * ratio)
+		# Very small chest expansion, anchored at the existing foot pivot.
+		var breath := 1.0 + sin(phase * TAU / 3.6) * .006 if action in ["idle","rest"] else 1.0
+		var sprite_size := source.size * ratio * Vector2(1,breath)
+		var destination := Rect2(base + Vector2(float(frame[4])*ratio, -sprite_size.y), sprite_size)
 		_canvas().draw_texture_rect_region(CitizenVisuals.texture(avatar_id, action), destination, source)
 		return
 	var resolved_avatar := avatar_id if avatar_id in CITIZEN_AVATAR_ORDER else "scout"
