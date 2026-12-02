@@ -44,6 +44,8 @@ var _last_light_phase := ""
 var _light_tween: Tween
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		Engine.max_fps = 30
 	if OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('renderer_benchmark') === '1'")):
 		for child: Node in get_children():
 			child.process_mode = Node.PROCESS_MODE_DISABLED

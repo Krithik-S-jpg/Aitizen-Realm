@@ -51,6 +51,7 @@ var _tiles: Dictionary = {}
 var _resources: Array = []
 var _effect_resources: Dictionary = {}
 var _structures: Array = []
+var _road_cells: Dictionary = {}
 var _flood_coordinates: Array[Vector2i] = []
 var _surface_conditions: Dictionary = {}
 var _surface_signature := 0
@@ -599,6 +600,7 @@ func render_world(
 	_terrain_mesh_dirty = true
 	_resources = resources if _is_dynamic_layer else resources.duplicate(true)
 	_structures = structures if _is_dynamic_layer else structures.duplicate(true)
+	_cache_road_cells()
 	update_entities(entities)
 	_refresh_resource_positions()
 	_rebuild_draw_order()
@@ -646,6 +648,7 @@ func update_floods(tiles: Array) -> void:
 
 func update_structures(structures: Array) -> void:
 	_structures = structures if _is_dynamic_layer else structures.duplicate(true)
+	_cache_road_cells()
 	_rebuild_draw_order()
 	var signature := hash(_structures)
 	if signature != _structure_scenery_signature:
@@ -782,8 +785,8 @@ func _process(delta: float) -> void:
 	if not _simulation_running:
 		return
 	_visual_seconds += delta
-	# Project rendering is capped at 60 FPS, so advancing once per rendered frame
-	# avoids cadence aliasing that can accidentally turn a 60 Hz display into 30 Hz.
+	# Advance once per rendered frame: 30 FPS on web, 60 on desktop.
+	# Never add a second animation timer that would introduce uneven cadence.
 	var changed := false
 	var living_birds := {}
 	for animal: Dictionary in _entities:
@@ -1078,7 +1081,9 @@ func _sync_depth_items(objects: Array[Dictionary]) -> void:
 		node.visible = true
 		RenderingServer.canvas_item_set_draw_index(node.get_canvas_item(),rank)
 		rank += 1
-		var animated: bool = item.kind in ["resource","structure"]
+		var animated: bool = item.kind == "resource"
+		if item.kind == "structure":
+			animated = str(item.data.get("structure_type", "")).to_lower() in ["campfire", "torch", "farm", "shelter", "house", "home", "tent", "storage", "workbench"]
 		var waterfall: bool = item.kind == "terrace" and _water_profiles.has(Vector2i(item.data.x,item.data.y))
 		var effect_due: bool = floori((_visual_seconds+node.phase)*10) != floori((node.last_paint+node.phase)*10)
 		if changed or not was_visible or item.kind == "entity" or waterfall or (animated and effect_due):
@@ -1708,11 +1713,7 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 				_canvas().draw_line(tile_center-axis*.5+offset-Vector2(0,11),tile_center+axis*.5+offset-Vector2(0,11),Color("94724c"),3)
 		return
 	if kind == "road":
-		var road_color := Color("a89a79") if completed else Color("6f6655")
-		_canvas().draw_colored_polygon(_diamond_at(tile_center), Color(road_color, 0.8))
-		for stone_index: int in range(5 if completed else maxi(1, int(progress * 5))):
-			var stone_center := tile_center + Vector2((stone_index % 3 - 1) * 13, (stone_index / 3) * 9 - 4)
-			_canvas().draw_line(stone_center - Vector2(4, 0), stone_center + Vector2(4, 0), Color("d6c8a5"), 3.0)
+		_draw_connected_road(tile_center, structure, completed, progress)
 		return
 	if not completed:
 		_draw_construction_site(base, structure, kind, progress, funded)
@@ -2088,7 +2089,7 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 		_water_asset(_swim_texture, int(_visual_seconds * 8) % 6, swim_row, 6, 8, Vector2(0, -13), Vector2(100, 100))
 	else:
 		var avatar := str(entity.get("visual_avatar", entity.get("avatar_id", "scout")))
-		var pose := "move" if travel_mode == "boat" else "carry" if carrying_wood else action
+		var pose := "move" if travel_mode == "boat" or carrying_wood else action
 		var back := bool(_entity_back.get(entity_key, false))
 		if travel_mode == "walk" and action == "move":
 			if back and CitizenVisuals.has_native_action(avatar, pose + "_back"):
@@ -2105,7 +2106,7 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 		if not bool(entity.get("metadata", {}).get("aboard", false)):
 			_draw_buildable_sprite(Vector2(0,8), "boat")
 		_canvas().draw_arc(Vector2(0, 8), 38, 0.1, PI - 0.1, 20, Color(0.7, 0.9, 1, 0.6), 1.5)
-	if action == "move" and not carrying_wood and travel_mode == "walk":
+	if action == "move" and travel_mode == "walk":
 		_draw_carried_material(entity)
 	_canvas().draw_set_transform(Vector2.ZERO)
 	if action == "sleep":
@@ -2170,13 +2171,13 @@ func _draw_carried_material(entity: Dictionary) -> void:
 	var items: Dictionary = inventory.get("items", {})
 	if float(items.get("wood", 0)) > 0:
 		for index: int in range(mini(3, ceili(float(items["wood"]) / 5.0))):
-			var start := Vector2(-17, -26 - index * 4)
-			_canvas().draw_line(start, start + Vector2(20, 5), Color("845333"), 4)
-			_canvas().draw_circle(start + Vector2(20, 5), 2, Color("cfa873"))
+			var start := Vector2(-9, -23 - index * 2.5)
+			_canvas().draw_line(start, start + Vector2(14, 3), Color("845333"), 2.5)
+			_canvas().draw_circle(start + Vector2(14, 3), 1.3, Color("cfa873"))
 	elif float(items.get("stone", 0)) > 0:
-		_canvas().draw_texture_rect_region(CohesiveArt.texture("items"),Rect2(-17,-32,19,20),CohesiveArt.region("items","stone"))
+		_canvas().draw_texture_rect_region(CohesiveArt.texture("items"),Rect2(-8,-29,12,12),CohesiveArt.region("items","stone"))
 	elif float(items.get("food", 0)) + float(items.get("fruit", 0)) >= 3:
-		_canvas().draw_texture_rect_region(CohesiveArt.texture("items"),Rect2(-17,-33,24,24),CohesiveArt.region("items","fruit"))
+		_canvas().draw_texture_rect_region(CohesiveArt.texture("items"),Rect2(-8,-29,13,13),CohesiveArt.region("items","fruit"))
 
 
 func work_effect_origin(entity: Dictionary) -> Variant:
@@ -2667,3 +2668,36 @@ func _blended_ground_color(coordinate: Vector2i, corner: int) -> Color:
 		total += tint
 		count += 1.0
 	return total / maxf(count,1.0)
+
+
+func _cache_road_cells() -> void:
+	_road_cells.clear()
+	for structure: Dictionary in _structures:
+		if str(structure.get("structure_type", "")).to_lower() in ["road", "bridge"]:
+			_road_cells[Vector2i(int(structure.x), int(structure.y))] = true
+	# Adjacent road pieces must refresh when a connection is added or removed.
+	for node in _depth_items.values():
+		if node.item.get("kind", "") == "structure":
+			node.queue_redraw()
+
+
+func _draw_connected_road(center: Vector2, structure: Dictionary, completed: bool, progress: float) -> void:
+	var cell := Vector2i(int(structure.x), int(structure.y))
+	var conditions := _surface_at(cell)
+	var tint := Color("a29476").darkened(conditions.y * .25).lerp(Color("dce5e8"), conditions.x * .85)
+	if not completed:
+		tint = tint.darkened(.22)
+	var arms := 0
+	for offset: Vector2i in [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]:
+		if not _road_cells.has(cell + offset):
+			continue
+		arms += 1
+		var end := (center + map_to_local(cell + offset)) * .5
+		_canvas().draw_line(center, end, tint.darkened(.15), 15)
+		_canvas().draw_line(center, end, tint, 12)
+	_canvas().draw_circle(center, 7 if arms > 0 else 10, tint)
+	# Small stable flecks replace the repeated oversized paving bars.
+	for index: int in range(4 if completed else maxi(1, int(progress * 4))):
+		var seed_value := posmod(cell.x * 73 + cell.y * 137 + index * 41, 97)
+		var point := center + Vector2(float(seed_value % 11) - 5, float(seed_value % 7) - 3)
+		_canvas().draw_line(point, point + Vector2(2, 1), tint.lightened(.12), 1)
