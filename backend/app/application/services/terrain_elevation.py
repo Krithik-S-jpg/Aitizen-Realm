@@ -11,6 +11,17 @@ def can_step(world, start, end):
     a, b = world.retrieve_tile(*start), world.retrieve_tile(*end)
     if not a or not b:
         return False
+    dx, dy = abs(start[0] - end[0]), abs(start[1] - end[1])
+    if max(dx, dy) > 1:
+        return False
+    if dx == 1 and dy == 1:
+        # A diagonal must stay on a continuous, walkable terrace. Otherwise
+        # interpolation cuts through the cliff corner or across a ravine.
+        corners = (world.retrieve_tile(start[0], end[1]),
+                   world.retrieve_tile(end[0], start[1]))
+        return level(a) == level(b) and all(
+            tile is not None and tile.walkable and level(tile) == level(a)
+            for tile in corners)
     if level(a) == level(b):
         return True
     if abs(start[0]-end[0])+abs(start[1]-end[1]) != 1:

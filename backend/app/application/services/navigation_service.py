@@ -138,6 +138,21 @@ class NavigationService:
                 plan.status = MovementStatus.BLOCKED
                 entity.metadata.update(underwater=False, dive_trip=False)
                 continue
+            from app.application.services.terrain_elevation import level
+            rise = level(tile) - level(world.retrieve_tile(entity.x, entity.y))
+            if rise:
+                # Spend one additional tick on the approach, then traverse the
+                # validated stair edge. Persist the edge so restart is safe.
+                edge = [entity.x, entity.y, next_x, next_y]
+                climb = entity.metadata.get("cliff_traversal", {})
+                if climb.get("edge") != edge:
+                    entity.metadata["cliff_traversal"] = {"edge": edge, "started": tick}
+                    continue
+                if tick <= climb.get("started", tick):
+                    continue
+                if entity.needs:
+                    entity.needs.energy = max(0, entity.needs.energy - (1.0 if rise > 0 else .35))
+            entity.metadata.pop("cliff_traversal", None)
             entity.x = next_x
             entity.y = next_y
             if float(tile.metadata.get("snow_cover", 0)) > .05:

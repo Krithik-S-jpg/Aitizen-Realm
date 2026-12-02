@@ -110,3 +110,32 @@ def test_legacy_upgrade_preserves_content_and_walkable_edges():
     assert not upgrade_legacy(world)
     assert world.model_dump_json() == upgraded
     assert World.model_validate_json(original).elevation_version == 0
+
+
+def test_diagonal_cannot_cut_cliff_corner_or_ravine():
+    world = WorldGenerator.generate_flat_world(12, 12)
+    assert can_step(world, (3, 3), (4, 4))
+    world.retrieve_tile(3, 4).metadata["terrace"] = 2
+    assert not can_step(world, (3, 3), (4, 4))
+    assert not can_step(world, (4, 4), (3, 3))
+    world.retrieve_tile(3, 4).metadata["terrace"] = 0
+    world.retrieve_tile(4, 3).walkable = False
+    assert not can_step(world, (3, 3), (4, 4))
+    assert not can_step(world, (3, 3), (5, 3))
+
+
+def test_ramp_ascent_takes_extra_tick_and_energy():
+    world, actor, nav, decisions = crossing()
+    world.resources.clear()
+    actor.x, actor.y = 2, 5
+    world.retrieve_tile(3, 5).metadata["terrace"] = 1
+    world.retrieve_tile(2, 5).metadata["ramps"] = [[3, 5]]
+    decisions._perception.observe(actor.id, 1)
+    nav.plan(actor.id, 3, 5, 1)
+    energy = actor.needs.energy
+    nav.advance_all(2)
+    assert (actor.x, actor.y) == (2, 5)
+    nav.advance_all(3)
+    assert (actor.x, actor.y) == (3, 5)
+    assert actor.needs.energy < energy
+    assert "cliff_traversal" not in actor.metadata
