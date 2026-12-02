@@ -1994,15 +1994,6 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 	if not str(entity.get("carrying_casualty", "")).is_empty():
 		_draw_rescue_pair(tile_center, entity, false)
 		return
-	var cue: Dictionary = _speech_cues.get(str(entity.get("id", "")), {})
-	if not cue.is_empty() and _visual_seconds - float(cue.started) < 5.0:
-		var speech_text: TextParagraph = cue.get("paragraph")
-		if speech_text == null:
-			return
-		var speech_size := speech_text.get_size()
-		var bubble := tile_center + Vector2(-110, -70 - speech_size.y)
-		_canvas().draw_style_box(_speech_bubble_style(), Rect2(bubble - Vector2(8, 6), speech_size + Vector2(16, 12)))
-		speech_text.draw(get_canvas_item(), bubble, Color("23483c"))
 	if bool(entity.get("underwater", false)):
 		_canvas().draw_arc(tile_center, 16, 0, TAU, 24, Color(0.7, 0.9, 1, 0.5), 1.5)
 		return
@@ -2701,3 +2692,22 @@ func _draw_connected_road(center: Vector2, structure: Dictionary, completed: boo
 		var seed_value := posmod(cell.x * 73 + cell.y * 137 + index * 41, 97)
 		var point := center + Vector2(float(seed_value % 11) - 5, float(seed_value % 7) - 3)
 		_canvas().draw_line(point, point + Vector2(2, 1), tint.lightened(.12), 1)
+
+
+func _draw_speech_overlay() -> void:
+	# Text and background share the retained overlay canvas, above scenery.
+	for key: String in _speech_cues:
+		var cue: Dictionary = _speech_cues[key]
+		if _visual_seconds - float(cue.started) >= 5.0:
+			continue
+		var citizen = _depth_items.get("entity:" + key)
+		if citizen == null or not citizen.visible:
+			continue
+		var paragraph: TextParagraph = cue.get("paragraph")
+		if paragraph == null or str(cue.get("text", "")).strip_edges().is_empty():
+			continue
+		var size := paragraph.get_size()
+		var anchor: Vector2 = citizen.item.base
+		var origin := anchor + Vector2(-size.x * .5, -70 - size.y)
+		_canvas().draw_style_box(_speech_bubble_style(), Rect2(origin - Vector2(8,6), size + Vector2(16,12)))
+		paragraph.draw(_canvas().get_canvas_item(), origin, Color("23483c"))
