@@ -111,6 +111,8 @@ func _ready() -> void:
 	api_client.resources_data_received.connect(_on_live_resources_received)
 	api_client.structures_data_received.connect(_on_live_structures_received)
 	api_client.floods_received.connect(func(tiles: Array) -> void: world_scene.renderer.update_floods(tiles))
+	api_client.surface_conditions_received.connect(func(tiles: Array) -> void: world_scene.renderer.update_surface_conditions(tiles))
+	api_client.weather_alerts_received.connect(func(events: Array) -> void: event_overlay.display_events(events))
 	api_client.weather_patches_received.connect(func(patches: Array) -> void: world_scene.weather_overlay.set_patches(patches))
 	loader.validation_failed.connect(_on_validation_failed)
 

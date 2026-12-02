@@ -31,10 +31,12 @@ def advance(world, tick, calendar):
         profile = climate(world, tile)
         previous = tile.metadata.get("soil_tick", tick-12)
         elapsed = min(1.0, max(0, tick-previous)/get_calendar_control().ticks_per_day)
-        temperature = calendar.temperature_c + profile["temperature_offset_c"]
-        rain = calendar.weather.value == "RAIN"
+        from app.application.services.editor_tools import local_weather
+        local = local_weather(world, tile.x, tile.y, calendar, tick)
+        temperature = local.temperature_c + profile["temperature_offset_c"]
+        rain = local.weather.value == "RAIN"
         snow = float(tile.metadata.get("snow_cover", 0))
-        precipitation = calendar.weather_intensity if rain or calendar.weather.value == "SNOW" else 0
+        precipitation = local.weather_intensity if rain or local.weather.value == "SNOW" else 0
         melt = min(snow, max(0, temperature)*.02*elapsed)
         snow = min(1, max(0, snow + (precipitation*.4*elapsed if temperature <= 0 else 0)-melt))
         moisture = float(tile.metadata.get("soil_moisture", tile.metadata.get("moisture", .5)))
@@ -42,7 +44,12 @@ def advance(world, tick, calendar):
         moisture += (.08 if profile["water_access"] else 0)*elapsed
         moisture -= (.04 + max(0, temperature)*.004)*elapsed
         moisture = min(1, max(0, moisture))
-        tile.metadata.update(regional_climate=profile, soil_tick=tick, soil_moisture=moisture, snow_cover=snow)
+        wetness = float(tile.metadata.get("surface_wetness", 0))
+        wetness = min(1, max(0, wetness + (precipitation if temperature > 0 else 0)*elapsed + melt - (.12 + max(0, temperature)*.006)*elapsed))
+        tile.metadata.update(regional_climate=profile, soil_tick=tick, soil_moisture=moisture,
+                             snow_cover=snow, surface_wetness=wetness, snowmelt=melt,
+                             snow_depth_cm=round(snow*60, 2), cold_hazard=temperature < -10,
+                             snow_warning="deep_snow" if snow > .6 else "normal")
         if tick-tile.metadata.get("last_traffic_tick", tick) >= get_calendar_control().ticks_per_day:
             tile.metadata["foot_traffic"] = max(0, int(tile.metadata.get("foot_traffic", 0))-1)
         dry += moisture < .18

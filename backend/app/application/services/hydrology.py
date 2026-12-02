@@ -34,7 +34,7 @@ def carve_river(world):
             uphill = max(0, other.metadata.get("elevation", 0) - tile.metadata.get("elevation", 0))
             # Low-frequency channel preference encourages connected bends without
             # allowing the route to loop or override uphill drainage costs.
-            bend = .35*(1+math.sin(nxt[0]*.31+math.sin(nxt[1]*.24)*2+world.seed%31))
+            bend = .35*(1+math.sin(nxt[0]*.31+math.sin(nxt[1]*.24)*2+(world.seed or 0)%31))
             candidate = score + 1 + bend + uphill * 100
             if candidate < cost.get(nxt, float("inf")):
                 cost[nxt], parent[nxt] = candidate, pos
@@ -55,7 +55,7 @@ def carve_river(world):
     for x,y in sorted(channel):
         center = world.retrieve_tile(x,y)
         center.metadata['water_depth'] = 1.0
-        if (x*13+y*7+world.seed)%9 < 2:
+        if (x*13+y*7+(world.seed or 0))%9 < 2:
             options = [world.retrieve_tile(*p) for p in neighbors(x,y) if p not in channel]
             options = [t for t in options if t and t.terrain not in {TerrainType.WATER,TerrainType.OCEAN}
                        and t.metadata.get('elevation',0) <= center.metadata.get('elevation',0)+.035]
@@ -74,9 +74,9 @@ def carve_river(world):
 def advance(world, tick, calendar):
     """Update only cached low banks once per tick; old worlds retain their terrain."""
     state = world.hydrology
-    if state.get("tick") == tick:
+    if tick <= state.get("tick", -1):
         return
-    if "banks" not in state or state.get("chunk_count") != len(world.chunks):
+    if "banks" not in state or state.get("chunk_count") != len(world.chunks) or state.get("version") != 2:
         banks = {}
         for bank in state.get("banks", []):
             tile = world.retrieve_tile(bank["x"], bank["y"])
@@ -94,13 +94,36 @@ def advance(world, tick, calendar):
                     }:
                         continue
                     rise = tile.metadata.get("elevation", 0) - water.metadata.get("elevation", 0)
-                    if rise <= 0.12:
+                    terrace_rise = max(0,int(tile.metadata.get("terrace",0))-int(water.metadata.get("terrace",0)))
+                    if rise <= 0.12 and terrace_rise <= 1:
                         banks[f"{x},{y}"] = {"x": x, "y": y, "walkable": tile.walkable,
-                                                "threshold": 0.65 + max(0, rise)}
-        state["banks"] = list(banks.values())
+                                                "threshold": 0.65 + max(0, rise) + terrace_rise*.5}
+        # Connected floodplain, bounded to four bank steps. A high ridge cannot
+        # flood a disconnected depression behind it just because it is low.
+        frontier = [(b["threshold"], 1, (b["x"], b["y"])) for b in banks.values()]
+        heapq.heapify(frontier)
+        while frontier:
+            threshold, distance, position = heapq.heappop(frontier)
+            if distance >= 4:
+                continue
+            parent_tile = world.retrieve_tile(*position)
+            for x, y in neighbors(*position):
+                tile = world.retrieve_tile(x, y)
+                if tile is None or not tile.walkable or tile.terrain.value not in {"SAND", "GRASS", "WETLAND", "SWAMP", "MEADOW", "DIRT"}:
+                    continue
+                rise = max(0, float(tile.metadata.get("elevation", 0))-float(parent_tile.metadata.get("elevation", 0)))
+                terrace_rise = max(0, int(tile.metadata.get("terrace",0))-int(parent_tile.metadata.get("terrace",0)))
+                candidate = threshold + .05 + rise*2 + terrace_rise*.5
+                key = f"{x},{y}"
+                if candidate <= 1.3 and candidate < banks.get(key, {}).get("threshold", float("inf")):
+                    banks[key] = {"x":x,"y":y,"walkable":tile.walkable,"threshold":candidate,
+                                  "parent":list(position)}
+                    heapq.heappush(frontier,(candidate,distance+1,(x,y)))
+        state["banks"] = sorted(banks.values(), key=lambda b:b["threshold"])
+        state["version"] = 2
         state["chunk_count"] = len(world.chunks)
     target = {Season.SPRING: .55, Season.SUMMER: .2, Season.AUTUMN: .4, Season.WINTER: .25}[calendar.season]
-    if calendar.weather == WeatherType.RAIN:
+    if calendar.weather == WeatherType.RAIN and calendar.temperature_c > 0:
         target += calendar.weather_intensity * .65
     level = float(state.get("level", .3))
     level += max(-.04, min(.06, target - level))
@@ -114,13 +137,20 @@ def advance(world, tick, calendar):
         from app.application.services.editor_tools import local_weather
         local = local_weather(world, tile.x, tile.y, calendar, tick)
         local_target = {Season.SPRING: .55, Season.SUMMER: .2, Season.AUTUMN: .4, Season.WINTER: .25}[local.season]
-        if local.weather == WeatherType.RAIN:
+        if local.weather == WeatherType.RAIN and local.temperature_c > 0:
             local_target += local.weather_intensity * .65
+        # Saturated soil sheds runoff; thawing snow contributes for one soil interval.
+        local_target += max(0, float(tile.metadata.get("soil_moisture", .5))-.8)*.35
+        if tick-int(tile.metadata.get("soil_tick", -100)) < 12:
+            local_target += float(tile.metadata.get("snowmelt", 0))*2
         bank_level = float(bank.get("level", state.get("level", .3)))
         bank_level += max(-.04, min(.06, local_target - bank_level))
         bank["level"] = round(bank_level, 4)
-        wet = bank_level > bank["threshold"]
+        upstream = world.retrieve_tile(*bank["parent"]) if "parent" in bank else None
+        wet = bank_level > bank["threshold"] and (upstream is None or upstream.metadata.get("flooded",False))
         tile.metadata["flooded"] = wet
+        tile.metadata["flood_depth"] = round(max(0, bank_level-bank["threshold"]),3) if wet else 0
+        tile.metadata["flood_warning"] = "flooded" if wet else "rising_water" if bank_level > bank["threshold"]-.15 else "normal"
         tile.walkable = (not wet and bank["walkable"]) or (tile.x, tile.y) in bridges
         flooded += int(wet)
     state.update(tick=tick, level=round(level, 4), flooded_tiles=flooded)

@@ -19,6 +19,7 @@ var _quality_scale := 1.0
 var renderer: WorldRenderer
 var _patches: Array = []
 var _drawing_patch := -1
+var _roof_footprints: Dictionary = {}
 
 
 func set_patches(patches: Array) -> void:
@@ -87,6 +88,12 @@ func set_visual_quality(quality: String) -> void:
 
 
 func _draw() -> void:
+	_roof_footprints.clear()
+	if is_instance_valid(renderer):
+		for structure: Dictionary in renderer._structures:
+			if bool(structure.get("completed",false)) and str(structure.get("structure_type","")).to_lower() in ["shelter","tent","storage","workbench"]:
+				for cell: Array in structure.get("footprint",[[structure.get("x",0),structure.get("y",0)]]):
+					_roof_footprints[Vector2i(int(cell[0]),int(cell[1]))] = true
 	_update_local_view_rect()
 	_drawing_patch = -1
 	_draw_region()
@@ -146,12 +153,12 @@ func _draw_rain(max_count: int) -> void:
 		)
 		if not _local_view_rect.has_point(start) or not _allows_point(start):
 			continue
-		var depth: float = 0.65 + float(index % 4) * 0.12
+		var depth: float = 0.45 + float(index % 4) * 0.16
 		draw_line(
 			start,
 			start + Vector2(wind_x * depth, 11.0 + 8.0 * depth),
-			Color(0.63, 0.82, 1.0, 0.40 + depth * 0.28),
-			1.0 + depth * 0.55,
+			Color(0.68, 0.80, 0.91, 0.20 + depth * 0.24),
+			0.7 + depth * 0.45,
 			true
 		)
 
@@ -173,6 +180,8 @@ func _draw_splashes(max_count: int) -> void:
 		var water := false
 		if is_instance_valid(renderer):
 			var coordinate := renderer.local_to_map(splash_position)
+			if _roof_footprints.has(coordinate):
+				continue
 			if not renderer._tiles.has(coordinate):
 				continue
 			var tile: Dictionary = renderer._tiles[coordinate]
@@ -191,19 +200,24 @@ func _draw_splashes(max_count: int) -> void:
 func _draw_snow(max_count: int) -> void:
 	var count: int = roundi(float(max_count) * _display_intensity)
 	for index in range(count):
-		var normalized_x: float = float((index * 109) % 1000) / 500.0 - 1.0
+		var wind := sin(deg_to_rad(_wind_direction)) * _wind_speed
+		var normalized_x: float = fposmod(float((index * 109) % 1000) / 500.0 + _elapsed*wind*.003,2.0) - 1.0
 		var speed: float = 25.0 + float(index % 6) * 8.0
 		var normalized_y: float = fmod(float(index * 61) + _elapsed * speed, _region_radius_y * 2.0) / _region_radius_y - 1.0
 		if normalized_x * normalized_x + normalized_y * normalized_y > 1.0:
 			continue
-		var drift: float = sin(_elapsed + float(index)) * (5.0 + _wind_speed)
+		var drift: float = sin(_elapsed*.65 + float(index)) * (3.0 + _wind_speed*.45) + sin(_elapsed*.21+index*.7)*4
 		var flake_position := _region_center + Vector2(
 			normalized_x * _region_radius_x + drift,
 			normalized_y * _region_radius_y
 		)
 		if not _local_view_rect.has_point(flake_position) or not _allows_point(flake_position):
 			continue
-		draw_circle(flake_position, 1.8 + float(index % 3) * 0.7, Color(1.0, 1.0, 1.0, 0.82))
+		var depth := float(index % 4)/3.0
+		var alpha := (.35+depth*.45)*clampf((1.0-absf(normalized_y))*8,0,1)
+		draw_circle(flake_position, .7 + depth*1.8, Color(.92,.96,1.0,alpha))
+		if depth > .9 and _quality_scale > .7:
+			draw_line(flake_position-Vector2(2,0),flake_position+Vector2(2,0),Color(1,1,1,alpha*.5),.7)
 
 
 func _update_local_view_rect() -> void:

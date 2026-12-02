@@ -52,6 +52,40 @@ var _resources: Array = []
 var _effect_resources: Dictionary = {}
 var _structures: Array = []
 var _flood_coordinates: Array[Vector2i] = []
+var _surface_conditions: Dictionary = {}
+var _surface_signature := 0
+var _surface_coordinate := Vector2i.ZERO
+var _snow_masks: Dictionary = {}
+
+func update_surface_conditions(rows: Array) -> void:
+	var signature := hash(rows)
+	if signature == _surface_signature:
+		return
+	_surface_signature = signature
+	_surface_conditions.clear()
+	for row: Array in rows:
+		if row.size() == 4:
+			_surface_conditions[Vector2i(int(row[0]),int(row[1]))] = Vector2(float(row[2]),float(row[3]))
+	if not _is_dynamic_layer:
+		_terrain_mesh_dirty = true
+		_rebuild_terrain_mesh()
+	queue_redraw()
+	for item: Node2D in _depth_items.values():
+		item.queue_redraw()
+	if not _is_dynamic_layer and _dynamic_layer != null:
+		_dynamic_layer.update_surface_conditions(rows)
+
+func _surface_at(coordinate: Vector2i) -> Vector2:
+	return _surface_conditions.get(coordinate, Vector2.ZERO)
+
+func _draw_weather_sprite(texture: Texture2D, destination: Rect2, source: Rect2, tint := Color.WHITE) -> void:
+	var conditions := _surface_at(_surface_coordinate) if not cave_view and not underwater_view else Vector2.ZERO
+	_canvas().draw_texture_rect_region(texture,destination,source,tint.darkened(conditions.y*.13))
+	var group := "structures" if texture == _buildables_atlas else "resources" if texture == _resource_atlas else ""
+	if conditions.x > .01 and not group.is_empty():
+		if not _snow_masks.has(group):
+			_snow_masks[group] = load("res://assets/world/cohesive/"+group+"_snow.png")
+		_canvas().draw_texture_rect_region(_snow_masks[group],destination,source,Color(1,1,1,conditions.x))
 var _entities: Array = []
 var _active_mining: Dictionary = {}
 var _simulation_running := true
@@ -572,6 +606,12 @@ func render_world(
 	if not _is_dynamic_layer and _dynamic_layer != null:
 		_dynamic_layer._mountain_profiles = _mountain_profiles
 		_dynamic_layer.render_world(_tiles, _resources, _structures, _entities)
+		var surface_rows := []
+		for at: Vector2i in _tiles:
+			var metadata: Dictionary = _tiles[at].get("metadata",{})
+			if metadata.get("snow_cover",0) > .01 or metadata.get("surface_wetness",0) > .01:
+				surface_rows.append([at.x,at.y,metadata.get("snow_cover",0),metadata.get("surface_wetness",0)])
+		update_surface_conditions(surface_rows)
 
 
 ## Returns the inclusive map-space bounds of the currently loaded tiles.
@@ -1145,6 +1185,11 @@ func _draw_tile(coordinate: Vector2i, tile_data: Dictionary, center: Vector2) ->
 	if not used_atlas_tile:
 		_canvas().draw_colored_polygon(diamond, color)
 	_draw_layer_overlay(coordinate, diamond, tile_data)
+	var surface := _surface_at(coordinate)
+	if surface.y > .65 and (coordinate.x*7+coordinate.y*13)%11 == 0:
+		_canvas().draw_set_transform(center,0,Vector2(1,.42))
+		_canvas().draw_circle(Vector2.ZERO,8*surface.y,Color(.39,.57,.63,.35))
+		_canvas().draw_set_transform(Vector2.ZERO)
 	if bool(tile_data.get("metadata", {}).get("flooded", false)):
 		_canvas().draw_colored_polygon(diamond, Color(0.15, 0.47, 0.65, 0.65))
 		_canvas().draw_line(center - Vector2(10, 0), center + Vector2(10, 0), Color("86c6d9"), 1.5)
@@ -1633,6 +1678,7 @@ func _draw_lily(tile_center: Vector2, variant: int) -> void:
 
 
 func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
+	_surface_coordinate = Vector2i(int(structure.get("x",0)),int(structure.get("y",0)))
 	var progress: float = float(structure.get("progress_ratio", 0.0))
 	var completed: bool = bool(structure.get("completed", false))
 	var funded: bool = bool(structure.get("funded", true))
@@ -1679,6 +1725,12 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 		_canvas().draw_line(base + Vector2(-9, 2), base + Vector2(9, -4), Color("55483d"), 4.0)
 		return
 	if _draw_buildable_sprite(base, kind):
+		if kind in ["shelter","tent","storage","workbench"] and _weather == "RAIN" and _draw_detail_level > 0:
+			var roof := _buildable_destination(base,kind,_buildable_region(kind))
+			for drip: int in range(3):
+				var phase := fposmod(_visual_seconds*1.8+drip*.31,1.0)
+				var at := roof.position+Vector2(roof.size.x*(.22+drip*.25),roof.size.y*.52+phase*13)
+				_canvas().draw_line(at,at+Vector2(_wind_vector().x*2,3),Color(.72,.84,.91,(1-phase)*.35),1)
 		if kind in ["shelter","house","home"] and _draw_detail_level > 0 and _occupied_homes.has(Vector2i(int(structure.get("x",0)),int(structure.get("y",0)))):
 			if not _night_light and _weather != "RAIN":
 				# Occupied homes air linen during dry daylight; subtle wind only.
@@ -1761,7 +1813,7 @@ func _draw_buildable_sprite(base: Vector2, kind: String, modulate := Color.WHITE
 	var source := _buildable_region(kind)
 	if source.size.x <= 0.0:
 		return false
-	_canvas().draw_texture_rect_region(_buildables_atlas, _buildable_destination(base, kind, source), source, modulate)
+	_draw_weather_sprite(_buildables_atlas, _buildable_destination(base, kind, source), source, modulate)
 	return true
 
 
@@ -2254,6 +2306,7 @@ func _load_sprite_atlas_config() -> void:
 
 
 func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
+	_surface_coordinate = Vector2i(int(resource.get("x",0)),int(resource.get("y",0)))
 	var resource_type := str(resource.get("type", "")).to_lower()
 	if _expansion_atlas != null and _expansion_resource_regions.has(resource_type) and resource_type not in ["ore","clay"]:
 		var expansion_values: Array = _expansion_resource_regions[resource_type]
@@ -2266,7 +2319,7 @@ func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
 				"ore": 34.0, "clay": 24.0, "cactus": 54.0, "herb": 22.0
 			}.get(resource_type, 42.0) as float
 			var expansion_width := expansion_height * expansion_source.size.x / maxf(expansion_source.size.y, 1.0)
-			_canvas().draw_texture_rect_region(
+			_draw_weather_sprite(
 				_expansion_atlas,
 				Rect2(tile_center + Vector2(-expansion_width * 0.5, -expansion_height + 7.0), Vector2(expansion_width, expansion_height)),
 				expansion_source
@@ -2333,7 +2386,7 @@ func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
 		var fall_progress := clampf(elapsed / 0.72, 0.0, 1.0)
 		var eased := 1.0 - pow(1.0 - fall_progress, 3.0)
 		_canvas().draw_set_transform(tile_center + Vector2(0, 7), eased * 1.42, Vector2.ONE)
-		_canvas().draw_texture_rect_region(
+		_draw_weather_sprite(
 			_resource_atlas,
 			Rect2(Vector2(-width * 0.5, -height), Vector2(width, height)),
 			source
@@ -2347,7 +2400,7 @@ func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
 			impact_shake = sin(float(_visual_msec()) * 0.034) * 0.035
 		var sway := _wind_angle(tile_center, 1.25) + impact_shake
 		_canvas().draw_set_transform(tile_center + Vector2(0, 7), sway, Vector2.ONE)
-		_canvas().draw_texture_rect_region(
+		_draw_weather_sprite(
 			_resource_atlas,
 			Rect2(Vector2(-width * 0.5, -height), Vector2(width, height)),
 			source
@@ -2365,14 +2418,14 @@ func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
 	if resource_type in ["plant", "bush", "reeds", "herb", "cactus"]:
 		var flexibility := 2.8 if resource_type in ["plant", "reeds", "herb"] else 1.6
 		_canvas().draw_set_transform(tile_center + Vector2(0, 7), _wind_angle(tile_center, flexibility), Vector2.ONE)
-		_canvas().draw_texture_rect_region(
+		_draw_weather_sprite(
 			_resource_atlas,
 			Rect2(Vector2(-width * 0.5, -height), Vector2(width, height)),
 			source
 		)
 		_canvas().draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return true
-	_canvas().draw_texture_rect_region(_resource_atlas, destination, source)
+	_draw_weather_sprite(_resource_atlas, destination, source)
 	return true
 
 
@@ -2606,7 +2659,11 @@ func _blended_ground_color(coordinate: Vector2i, corner: int) -> Color:
 		var tint: Color = TERRAIN_COLORS.get(terrain,FALLBACK_COLOR)
 		if terrain in ["water","ocean"]:
 			tint = tint.darkened(float(_water_profiles.get(at,{}).get("exposure",0.0)) * 0.14)
-		tint.a = 0.06 if terrain in ["water","ocean","snow","ice"] else 0.12
+		var conditions := _surface_at(at)
+		tint = tint.darkened(conditions.y*.16)
+		if terrain not in ["water","ocean"]:
+			tint = tint.lerp(Color(.88,.94,.98),conditions.x*.92)
+		tint.a = .06 if conditions.x > .1 or terrain in ["water","ocean","snow","ice"] else .12
 		total += tint
 		count += 1.0
 	return total / maxf(count,1.0)

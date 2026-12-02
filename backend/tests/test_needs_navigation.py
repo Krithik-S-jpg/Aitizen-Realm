@@ -27,6 +27,23 @@ def _systems() -> tuple[
     )
 
 
+def test_deep_snow_delays_travel_and_footsteps_compact_it():
+    entities, perception, needs, navigation = _systems()
+    actor = entities.create(EntityKind.AGENT, "Snow walker", 5, 5, 5)
+    world = navigation._repository.get()
+    tile = world.retrieve_tile(6,5)
+    tile.metadata['snow_cover'] = .9
+    perception.observe(actor.id,0)
+    navigation.plan(actor.id,6,5,0)
+    denied_tick = next(t for t in range(1,4) if t%3 != actor.id.int%3)
+    navigation.advance_all(denied_tick)
+    assert (actor.x,actor.y) == (5,5)
+    allowed_tick = next(t for t in range(denied_tick+1,denied_tick+5) if t%3 == actor.id.int%3)
+    navigation.advance_all(allowed_tick)
+    assert (actor.x,actor.y) == (6,5)
+    assert tile.metadata['snow_cover'] < .9
+
+
 def test_needs_advance_with_time_environment_and_exertion() -> None:
     """Living needs degrade predictably while objects remain unaffected."""
     entities, perception, needs, navigation = _systems()

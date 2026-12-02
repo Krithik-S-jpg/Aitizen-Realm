@@ -119,6 +119,13 @@ class NavigationService:
                         entity.metadata["care_status"] = "Waiting safely for guardian"
                         continue
             tile = world.retrieve_tile(next_x, next_y)
+            if tile is not None and not entity.metadata.get("aboard"):
+                snow = float(tile.metadata.get("snow_cover", 0))
+                delay = 1 + int(snow * 3)
+                if snow > .2 and tick % delay != entity.id.int % delay:
+                    entity.metadata["weather_travel"] = "deep_snow"
+                    continue
+                entity.metadata.pop("weather_travel", None)
             from app.application.services.terrain_elevation import can_step
             if (
                 tile is None
@@ -133,6 +140,11 @@ class NavigationService:
                 continue
             entity.x = next_x
             entity.y = next_y
+            if float(tile.metadata.get("snow_cover", 0)) > .05:
+                tile.metadata["snow_cover"] = max(0, float(tile.metadata["snow_cover"])-.008)
+                tile.metadata["snow_depth_cm"] = round(tile.metadata["snow_cover"]*60, 2)
+                if entity.needs:
+                    entity.needs.energy = max(0, entity.needs.energy-float(tile.metadata["snow_cover"])*.3)
             if entity.metadata.get("aboard") or entity.metadata.get("dive_trip"):
                 from app.application.services.perception_service import (
                     PerceptionService,

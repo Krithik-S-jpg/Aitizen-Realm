@@ -109,6 +109,8 @@ class WorldService:
         advance(world, tick, calendar)
         from app.application.services.regional_environment import advance as advance_regions, growth_factor
         advance_regions(world, tick, calendar)
+        from app.application.services.weather_physics import advance as advance_weather_physics
+        advance_weather_physics(world, tick)
         weather_multiplier = {
             WeatherType.CLEAR: 0.65,
             WeatherType.RAIN: 1.55,

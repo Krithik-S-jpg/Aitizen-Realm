@@ -51,6 +51,7 @@ class NeedsService:
             if tile is not None:
                 climate = float(tile.metadata.get("temperature", 0.5))
                 local_modifier = (climate - 0.5) * 10.0
+                local_modifier = float(tile.metadata.get("regional_climate",{}).get("temperature_offset_c",local_modifier))
             exposure = (
                 1.0
                 + calendar.weather_intensity * 0.5
@@ -74,6 +75,8 @@ class NeedsService:
             )
             if sheltered:
                 exposure *= 0.35
+            elif tile is not None:
+                exposure += float(tile.metadata.get("surface_wetness",0))*.25
             local_temperature = calendar.feels_like_c + local_modifier
             if heated and local_temperature < 20.0:
                 local_temperature = min(20.0, local_temperature + 8.0)

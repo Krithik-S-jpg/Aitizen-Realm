@@ -9,6 +9,8 @@ signal chunk_data_received(data: Dictionary)
 signal resources_data_received(resources: Array)
 signal structures_data_received(structures: Array)
 signal floods_received(tiles: Array)
+signal surface_conditions_received(tiles: Array)
+signal weather_alerts_received(events: Array)
 signal weather_patches_received(patches: Array)
 signal connection_failed(error_message: String)
 
@@ -182,6 +184,8 @@ func _on_request_completed(result: int, response_code: int, _headers: PackedStri
 		resources_data_received.emit(data["resources"])
 		structures_data_received.emit(data["structures"])
 		floods_received.emit(data.get("flooded_tiles", []))
+		surface_conditions_received.emit(data.get("surface_conditions", []))
+		weather_alerts_received.emit(data.get("weather_alerts", []))
 		weather_patches_received.emit(data.get("weather_patches", []))
 		_pump_chunk_queue()
 		return

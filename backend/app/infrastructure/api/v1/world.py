@@ -272,7 +272,12 @@ def get_live_scene(
     tick = get_engine_service().get_current_tick().value
     return {
         "resources": get_live_resources(world_service),
+        "weather_alerts": world.ecology.get("weather_physics",{}).get("alerts",[]) if world else [],
         "weather_patches": [p for p in world.weather_patches if p["expires"] > tick] if world is not None else [],
+        "surface_conditions": [[t.x, t.y, round(float(t.metadata.get("snow_cover",0)),2),
+                                round(float(t.metadata.get("surface_wetness",0)),2)]
+                               for c in world.chunks.values() for t in c.tiles.values()
+                               if t.metadata.get("snow_cover",0) > .01 or t.metadata.get("surface_wetness",0) > .01] if world else [],
         "flooded_tiles": [{"x": b["x"], "y": b["y"]} for b in world.hydrology.get("banks", [])
                           if world.retrieve_tile(b["x"], b["y"]).metadata.get("flooded")]
         if world is not None else [],
