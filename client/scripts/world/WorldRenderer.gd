@@ -1028,7 +1028,10 @@ func _draw() -> void:
 			var ancient: Dictionary = _tiles[coordinate].get("metadata", {}).get("ancient_site", {})
 			if not ancient.is_empty():
 				_canvas().draw_set_transform(tile_position)
-				preload("res://scripts/world/AntiquityVisuals.gd").paint(_canvas(), str(ancient.get("kind", "inscription")))
+				if ancient.get("kind", "") in ["ruined_workshop", "unusual_plants", "mineral_formation"]:
+					preload("res://scripts/world/InventionVisuals.gd").site(_canvas(),str(ancient.kind))
+				else:
+					preload("res://scripts/world/AntiquityVisuals.gd").paint(_canvas(), str(ancient.get("kind", "inscription")))
 				_canvas().draw_set_transform(Vector2.ZERO)
 
 	if not _is_dynamic_layer:
@@ -1764,6 +1767,14 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 		_canvas().draw_line(base + Vector2(-9, 2), base + Vector2(9, -4), Color("55483d"), 4.0)
 		return
 	if _draw_buildable_sprite(base, kind):
+		if not structure.get("inventions",{}).is_empty():
+			var fresh_water := false
+			var river_water := false
+			for offset: Vector2i in [Vector2i(1,0),Vector2i(-1,0),Vector2i(0,1),Vector2i(0,-1)]:
+				if str(_tiles.get(_surface_coordinate+offset,{}).get("terrain", "")).to_lower() == "water":
+					fresh_water = true
+					river_water = river_water or bool(_tiles.get(_surface_coordinate+offset,{}).get("metadata",{}).get("river",false))
+			preload("res://scripts/world/InventionVisuals.gd").draw(_canvas(),base,structure.get("inventions",{}),_visual_seconds,fresh_water,river_water)
 		var door_age := _visual_seconds - float(_door_cues.get(_surface_coordinate, -100.0))
 		if door_age < 1.4 and kind in ["shelter", "tent", "storage"]:
 			preload("res://scripts/world/InteriorVisuals.gd").door(_canvas(), base+Vector2(21,2), sin(clampf(door_age/1.4,0,1)*PI))

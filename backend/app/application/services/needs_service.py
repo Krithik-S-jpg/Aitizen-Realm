@@ -34,7 +34,8 @@ class NeedsService:
             ):
                 if calendar.temperature_c > 3.0:
                     from app.application.services.regional_environment import growth_factor
-                    structure.crop_growth = min(1.0, structure.crop_growth + growth_factor(world.retrieve_tile(structure.x, structure.y)) / 72.0)
+                    from app.application.services.inventions import water
+                    structure.crop_growth = min(1.0, structure.crop_growth + growth_factor(world.retrieve_tile(structure.x, structure.y)) * (1.3 if "irrigation" in structure.inventions and water(world, structure) else 1.0) / 72.0)
                 if structure.crop_growth >= 1.0:
                     structure.crop_food = 12.0
                     structure.crop_growth = 0.0
@@ -104,6 +105,8 @@ class NeedsService:
                 )
 
     FOOD_EFFECTS = {
+        "dried_fish": (20.0, 0.0, -1.0),
+        "meal": (18.0, 0.0, 0.0),
         "cooked_meat": (24.0, 1.0, 0.0),
         "food": (8.0, 0.0, 0.0),
         "fruit": (12.0, 1.5, 3.0),

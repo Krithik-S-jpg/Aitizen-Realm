@@ -71,6 +71,7 @@ def observe(world, actor, tick):
     if actor.kind != EntityKind.AGENT:
         return
     initialize(world)
+    initialize_invention_sites(world)
     interests(world, actor)
     if any(actor.metadata.get(k) for k in ("in_cave", "underwater", "dive_trip")):
         return
@@ -88,6 +89,8 @@ def observe(world, actor, tick):
         inspected = inspected or bool(old and old.confidence == 1 and old.data.get("inspected"))
         data = {k: site[k] for k in ("id", "kind", "name", "mystery")}
         data["inspected"] = inspected
+        if inspected and site.get("invention"):
+            data["invention"] = site["invention"]
         if inspected:
             data.update({k: site[k] for k in ("artifact", "evidence", "next_id", "next_position")})
             site["inspected_by"].setdefault(str(actor.id), tick)
@@ -166,3 +169,26 @@ def journal(world):
                                       and site["inspected_by"][k] <= t.get("finished_tick", float("inf")) for k in t["members"])]
         entries.append(entry)
     return entries
+
+
+def initialize_invention_sites(world):
+    """Add one evidence site per theme, also for worlds saved before inventions."""
+    if world.invention_sites_initialized or world.seed is None:
+        return
+    world.invention_sites_initialized = True
+    occupied = {(s['x'],s['y']) for s in world.ancient_sites.values()} | {p for s in world.structures.values() for p in s.footprint}
+    choices = [t for c in world.chunks.values() for t in c.tiles.values() if t.walkable and (t.x,t.y) not in occupied and not world.resources_at(t.x,t.y)]
+    random.Random(f"inventions:{world.seed}").shuffle(choices)
+    themes = [("ruined_workshop","Ruined workshop","mill","A broken axle and paddles show how flowing water can turn machinery."),
+              ("unusual_plants","Strong-fiber plants","nets","The plant fibers resist pulling when twisted together."),
+              ("mineral_formation","Clay-rich mineral seam","pottery","Fine sediment hardens near an old fire scar.")]
+    for kind,name,tech,evidence in themes:
+        if not choices:
+            break
+        tile = choices.pop()
+        key = f"invention-site:{kind}"
+        site = dict(id=key,x=tile.x,y=tile.y,kind=kind,name=name,invention=tech,evidence=evidence,
+                    artifact="Practical field observation",next_id=None,next_position=None,
+                    mystery="Materials and mechanisms",discovered_by={},inspected_by={})
+        world.ancient_sites[key] = site
+        tile.metadata["ancient_site"] = {k:site[k] for k in ("id","kind","name")}

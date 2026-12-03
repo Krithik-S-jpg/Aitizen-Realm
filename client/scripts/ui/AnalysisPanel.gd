@@ -103,7 +103,9 @@ func _render_data() -> void:
 	var headings: Array = []
 	match _mode:
 		"discoveries":
-			headings = ["Discovered place", "Evidence", "First observer"]
+			headings = ["Discovery / invention", "Evidence / outcome", "Citizen"]
+			for entry: Dictionary in _data.get("invention_journal", []):
+				records.append([entry.get("name", "Experiment"),entry.get("outcome", ""),entry.get("citizen", ""),entry])
 			for entry: Dictionary in _data.get("discovery_journal", []):
 				var observers: Array = entry.get("discoverers", [])
 				records.append([entry.get("name", "Unknown ruin"), "Inspected" if entry.get("inspected", false) else "Unexamined", observers[0].get("name", "Unknown") if not observers.is_empty() else "Unknown", entry])
@@ -185,6 +187,9 @@ func _inspect_record() -> void:
 		_migration_map.set_points(record.get("points", []))
 	_selected_record_id = str(record.get("id", ""))
 	if _mode == "discoveries":
+		if record.has("technology"):
+			_content.text = ("%s · %s\n%s · tick %s\nEvidence: %s\nMaterials spent: %s\nResult: %s\nLearner: %s\nUnlock: %s" % [record.get("name",""),record.get("outcome",""),record.get("citizen",""),record.get("tick",0),record.get("evidence",""),str(record.get("cost",{})),record.get("output",record.get("outcome","")),record.get("pupil","—"),record.get("unlock","")]).replace("[","[lb]")
+			return
 		_discovery_map.set_entries(_data.get("discovery_journal", []), _selected_record_id)
 		var lines: Array[String] = [str(record.get("name", "")), str(record.get("mystery", "")), "EVIDENCE: " + str(record.get("evidence", "Approach this site to inspect the inscription.")), "ARTIFACT: " + str(record.get("artifact", "Not yet examined"))]
 		for observer: Dictionary in record.get("discoverers", []):

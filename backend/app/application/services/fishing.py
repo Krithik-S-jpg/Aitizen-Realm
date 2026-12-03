@@ -55,7 +55,7 @@ def advance(world, entity, action, tick):
         return None
     action.target["last_work_tick"] = tick
     entity.metadata["state"] = "fish" if fishing else "cook"
-    action.work_required = 5 if fishing else 3
+    action.work_required = (3 if inventory.items.get("fishing_net", 0) >= 1 else 5) if fishing else 3
     action.progress += 1
     if action.progress < action.work_required:
         return None

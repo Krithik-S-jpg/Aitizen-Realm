@@ -403,6 +403,9 @@ class DecisionService:
             from app.application.services.daily_life import advance as advance_daily_life
             if advance_daily_life(self, world, entity, tick, calendar, threats, active):
                 continue
+            from app.application.services.inventions import advance as advance_inventions
+            if advance_inventions(self, world, entity, tick, calendar, threats, active):
+                continue
             if active is None:
                 from app.application.services.village_service import upkeep_action
                 if upkeep_action(self, world, entity, tick, threats):
@@ -893,7 +896,7 @@ class DecisionService:
         if goal_type == GoalType.GATHER:
             inventory = world.inventories[str(entity.id)]
             if entity.metadata.get("village_food_shortage"):
-                for food in ("cooked_fish", "fruit", "food", "mushroom", "meat"):
+                for food in ("dried_fish", "meal", "cooked_fish", "fruit", "food", "mushroom", "meat"):
                     if inventory.items.get(food, 0) >= 4:
                         deposit = self._storage_trip(world, entity, food, 2, False)
                         if deposit:

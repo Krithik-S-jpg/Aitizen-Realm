@@ -4,7 +4,7 @@ from app.domain.models.calendar import calendar_at_tick
 from app.domain.models.entity import EntityKind
 from app.domain.models.navigation import MovementStatus
 
-FOOD = ("food", "fruit", "meat", "cooked_meat", "mushroom", "raw_fish", "cooked_fish")
+FOOD = ("food", "fruit", "meat", "cooked_meat", "mushroom", "raw_fish", "cooked_fish", "dried_fish", "meal")
 
 
 def record(group, tick, text):
@@ -57,7 +57,7 @@ def advance_village(world, tick):
             inventories += [(s.stockpile, .01) for s in sites]
             for inventory, rate in inventories:
                 for food in FOOD:
-                    amount = inventory.items.get(food, 0) * rate
+                    amount = inventory.items.get(food, 0) * rate * (.15 if food == "dried_fish" else .5 if inventory.items.get("clay_pot",0)>=1 else 1)
                     if amount > 0:
                         inventory.consume({food: amount})
                         spoiled += amount

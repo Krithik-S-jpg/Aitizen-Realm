@@ -228,6 +228,8 @@ class World(BaseModel):
     height: int = Field(default=0, ge=0, description="World height in tiles")
     seed: int | None = Field(default=None, description="Procedural generation seed")
     shared_world: SharedWorldSettings = Field(default_factory=SharedWorldSettings)
+    invention_history: list[dict[str, Any]] = Field(default_factory=list)
+    invention_sites_initialized: bool = False
     marine_initialized: bool = False
     caves_initialized: bool = False
     elevation_version: int = 0

@@ -307,6 +307,7 @@ class AnalyticsService:
         from app.application.services.world_secrets import journal
         return {
             "discovery_journal": journal(world),
+            "invention_journal": list(reversed(world.invention_history)),
             "expeditions": reports(world),
             "world": {
                 "seed": world.seed,

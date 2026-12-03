@@ -38,8 +38,12 @@ def activity_details(world: World, entity: Entity) -> dict:
             if plan and plan.status.value == "MOVING"
             else "aboard"
         )
-    routine = aquatic or state in {"sleep", "seek_shelter", "socialize", "cave_explore", "deliver_supplies", "meet_for_meal", "shared_meal"}
+    routine = bool(metadata.get("invention_task")) or aquatic or state in {"sleep", "seek_shelter", "socialize", "cave_explore", "deliver_supplies", "meet_for_meal", "shared_meal"}
     target = dict(action.target) if action is not None and not routine else {}
+    invention_task = metadata.get("invention_task", {})
+    if invention_task and (station := world.structures.get(invention_task.get("site"))):
+        target = {"x": station.x, "y": station.y, "structure_id": str(station.id),
+                  "experiment": invention_task["key"], "progress": invention_task["progress"]}
     if not target and state in {"sleep", "seek_shelter"}:
         destination = metadata.get("night_destination")
         if isinstance(destination, list) and len(destination) == 2:
