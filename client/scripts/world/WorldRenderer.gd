@@ -98,6 +98,9 @@ var _mountain_profiles: Dictionary = {}
 var _water_profiles: Dictionary = {}
 var _wave_batches: Array[Array] = []
 var _speech_cues: Dictionary = {}
+var _cargo_cues: Dictionary = {}
+var _door_cues: Dictionary = {}
+var _indoor_states: Dictionary = {}
 var _night_light := false
 var _occupied_homes: Dictionary = {}
 var _crowd_offsets: Dictionary = {}
@@ -694,6 +697,16 @@ func update_entities(entities: Array) -> void:
 		if str(entity.get("action", "idle")).to_lower() in ["move", "wander", "patrol", "regroup", "return_home", "seek_water", "seek_shelter", "seek_weather_shelter", "forage", "flee", "chase", "hunt", "feed", "graze", "drink", "root", "chop", "gather", "pluck", "build", "craft", "sleep", "migrate", "follow_parent", "care_young", "nest"]:
 			_has_action_animation = true
 		var key := str(entity.get("id", "%s,%s" % [entity.get("x", 0), entity.get("y", 0)]))
+		var cargo: Dictionary = entity.get("cargo_transfer", {})
+		if not cargo.is_empty() and _cargo_cues.get(key, {}).get("id", "") != cargo.get("id", ""):
+			_cargo_cues[key] = {"id":cargo.id,"started":_visual_seconds if _indoor_states.has(key) else -100.0,"data":cargo}
+		var inside := bool(entity.get("indoors", false))
+		var residence: Variant = entity.get("sleep_home_position")
+		if _indoor_states.has(key) and bool(_indoor_states[key].inside) != inside:
+			var home: Variant = residence if residence is Array else _indoor_states[key].home
+			if home is Array and home.size() == 2:
+				_door_cues[Vector2i(int(home[0]),int(home[1]))] = _visual_seconds
+		_indoor_states[key] = {"inside":inside,"home":residence}
 		var action_name := str(entity.get("action", "idle")).to_lower()
 		if _action_clocks.get(key, {}).get("action", "") != action_name:
 			_action_clocks[key] = {"action":action_name,"started":_visual_seconds}
@@ -835,7 +848,8 @@ func _process(delta: float) -> void:
 	)
 	var has_environment_motion := _wind_speed > 0.15 or _weather != "CLEAR" or (not _water_profiles.is_empty() and not cave_view)
 	var speaking := _speech_cues.values().any(func(cue: Dictionary) -> bool: return _visual_seconds - float(cue.started) < 5.0)
-	if changed or _has_action_animation or has_falling_tree or has_environment_motion or speaking:
+	var interacting := _cargo_cues.values().any(func(cue: Dictionary) -> bool: return _visual_seconds-float(cue.started) < 1.3) or _door_cues.values().any(func(started: float) -> bool: return _visual_seconds-started < 1.5)
+	if changed or _has_action_animation or has_falling_tree or has_environment_motion or speaking or interacting:
 		queue_redraw()
 
 
@@ -933,14 +947,22 @@ func set_hovered_tile(map_position: Vector2i) -> void:
 
 func set_selected_tile(map_position: Vector2i) -> void:
 	_selected_tile = map_position
+	_refresh_interiors()
 	if _is_dynamic_layer:
 		queue_redraw()
 	if not _is_dynamic_layer and _dynamic_layer != null:
 		_dynamic_layer.set_selected_tile(map_position)
 
 
+func _refresh_interiors() -> void:
+	for node in _depth_items.values():
+		if node.item.get("kind", "") == "structure":
+			node.queue_redraw()
+
+
 func clear_selection() -> void:
 	_selected_tile = NO_TILE
+	_refresh_interiors()
 	if _is_dynamic_layer:
 		queue_redraw()
 	if not _is_dynamic_layer and _dynamic_layer != null:
@@ -1689,6 +1711,22 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 	var funded: bool = bool(structure.get("funded", true))
 	var base := tile_center + Vector2(0, 2)
 	var kind := str(structure.get("structure_type", "shelter")).to_lower()
+	if completed and kind in ["shelter", "tent", "storage", "workbench"]:
+		var home_cell := Vector2i(int(structure.x),int(structure.y))
+		if _selected_tile == home_cell or _selected_tile == home_cell + Vector2i(1,0):
+			preload("res://scripts/world/InteriorVisuals.gd").draw(_canvas(),base,structure)
+			var occupants := 0
+			for resident: Dictionary in _entities:
+				var home: Variant = resident.get("sleep_home_position")
+				if not bool(resident.get("indoors",false)) or not home is Array or home != [int(structure.x),int(structure.y)]:
+					continue
+				var avatar := str(resident.get("visual_avatar", resident.get("avatar_id", "scout")))
+				var spot := base + Vector2(-18+occupants*22,-5+occupants*7)
+				_draw_agent_sprite(spot,"rest",_visual_seconds,avatar)
+				occupants += 1
+				if occupants >= 2:
+					break
+			return
 	if kind == "bridge":
 		var at := Vector2i(int(structure.x),int(structure.y))
 		var along_x := true
@@ -1726,6 +1764,9 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 		_canvas().draw_line(base + Vector2(-9, 2), base + Vector2(9, -4), Color("55483d"), 4.0)
 		return
 	if _draw_buildable_sprite(base, kind):
+		var door_age := _visual_seconds - float(_door_cues.get(_surface_coordinate, -100.0))
+		if door_age < 1.4 and kind in ["shelter", "tent", "storage"]:
+			preload("res://scripts/world/InteriorVisuals.gd").door(_canvas(), base+Vector2(21,2), sin(clampf(door_age/1.4,0,1)*PI))
 		if kind in ["shelter","tent","storage","workbench"] and _weather == "RAIN" and _draw_detail_level > 0:
 			var roof := _buildable_destination(base,kind,_buildable_region(kind))
 			for drip: int in range(3):
@@ -2082,9 +2123,14 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 		_water_asset(_swim_texture, int(_visual_seconds * 8) % 6, swim_row, 6, 8, Vector2(0, -13), Vector2(100, 100))
 	else:
 		var avatar := str(entity.get("visual_avatar", entity.get("avatar_id", "scout")))
-		var pose := "move" if travel_mode == "boat" or carrying_wood else action
+		var pose := "move" if travel_mode == "boat" else "carry" if carrying_wood and avatar in ["adult_male", "adult_female"] else action
+		var transfer: Dictionary = _cargo_cues.get(entity_key,{})
+		var transferring := not transfer.is_empty() and _visual_seconds-float(transfer.started) < 1.2
+		if transferring:
+			pose = "craft"
+			phase = _visual_seconds-float(transfer.started)
 		var back := bool(_entity_back.get(entity_key, false))
-		if travel_mode == "walk" and action == "move":
+		if travel_mode == "walk" and action == "move" and not transferring:
 			if back and CitizenVisuals.has_native_action(avatar, pose + "_back"):
 				pose += "_back"
 			var elapsed := _visual_seconds - float(_entity_turns.get(entity_key, -10.0))
@@ -2099,7 +2145,7 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 		if not bool(entity.get("metadata", {}).get("aboard", false)):
 			_draw_buildable_sprite(Vector2(0,8), "boat")
 		_canvas().draw_arc(Vector2(0, 8), 38, 0.1, PI - 0.1, 20, Color(0.7, 0.9, 1, 0.6), 1.5)
-	if action == "move" and travel_mode == "walk":
+	if action == "move" and travel_mode == "walk" and not (carrying_wood and str(entity.get("visual_avatar",entity.get("avatar_id", ""))) in ["adult_male","adult_female"]):
 		_draw_carried_material(entity)
 	_canvas().draw_set_transform(Vector2.ZERO)
 	if action == "sleep":
@@ -2713,3 +2759,23 @@ func _draw_speech_overlay() -> void:
 		var origin := anchor + Vector2(-size.x * .5, -70 - size.y)
 		_canvas().draw_style_box(_speech_bubble_style(), Rect2(origin - Vector2(8,6), size + Vector2(16,12)))
 		paragraph.draw(_canvas().get_canvas_item(), origin, Color("23483c"))
+
+
+func _draw_cargo_overlay() -> void:
+	for key: String in _cargo_cues:
+		var cue: Dictionary = _cargo_cues[key]
+		var age := (_visual_seconds-float(cue.started))/1.2
+		if age < 0 or age >= 1:
+			continue
+		var citizen = _depth_items.get("entity:"+key)
+		if citizen == null or not citizen.visible:
+			continue
+		var hand: Vector2 = citizen.item.base + Vector2(0,-23)
+		var deck := map_to_local(Vector2i(int(cue.data.boat_x),int(cue.data.boat_y))) + Vector2(17,-8)
+		var t := age*age*(3-2*age)
+		if cue.data.direction == "unload":
+			t = 1-t
+		var position := hand.lerp(deck,t)-Vector2(0,sin(age*PI)*10)
+		_canvas().draw_rect(Rect2(position-Vector2(6,5),Vector2(12,10)),Color("957049"))
+		_canvas().draw_rect(Rect2(position-Vector2(6,5),Vector2(12,10)),Color("d0ac75"),false,1)
+		_canvas().draw_line(position+Vector2(-5,3),position+Vector2(5,-3),Color("60472f"),1)

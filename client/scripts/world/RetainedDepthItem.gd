@@ -16,6 +16,7 @@ func _draw() -> void:
 		renderer._draw_highlight(renderer._hovered_tile,renderer.HOVER_COLOR,1.5)
 		renderer._draw_highlight(renderer._selected_tile,renderer.SELECTED_COLOR,2.5)
 		renderer._draw_speech_overlay()
+		renderer._draw_cargo_overlay()
 	else:
 		renderer._paint_depth_item(item)
 	renderer._paint_target = null

@@ -107,6 +107,7 @@ def activity_details(world: World, entity: Entity) -> dict:
         "route": route,
         "route_status": plan.status.value.lower() if plan is not None else "none",
         "indoors": sheltered(world, entity),
+        "cargo_transfer": metadata.get("cargo_transfer", {}),
         "sleep_home_position": [residence.x, residence.y] if residence else None,
         "travel_mode": metadata.get("travel_mode", "walk"),
         "underwater": bool(metadata.get("underwater", False)),

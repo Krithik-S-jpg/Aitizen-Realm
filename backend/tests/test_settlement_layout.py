@@ -44,3 +44,19 @@ def test_blocked_door_does_not_emit_a_path():
         world.structures[str(site.id)] = site
     refresh(world)
     assert not world.retrieve_tile(5, 8).metadata.get('settlement_path')
+
+
+def test_workshop_delivery_path_and_outpost_road_without_square():
+    world = WorldGenerator.generate_flat_world(24, 16)
+    world.resources.clear()
+    for kind, x, y in [(StructureType.WORKBENCH, 3, 5), (StructureType.STORAGE, 9, 5),
+                       (StructureType.SHELTER, 16, 5), (StructureType.ROAD, 20, 5)]:
+        site = Structure(structure_type=kind, x=x, y=y, builder_id='test', work_required=1, footprint_version=2)
+        site.apply_work(1)
+        world.structures[str(site.id)] = site
+    refresh(world)
+    assert world.retrieve_tile(4, 5).metadata.get('settlement_path')
+    assert world.retrieve_tile(10, 5).metadata.get('settlement_path')
+    assert world.retrieve_tile(17, 5).metadata.get('settlement_path')
+    assert world.retrieve_tile(20, 5).metadata.get('settlement_path')
+    assert not world.retrieve_tile(9, 5).metadata.get('settlement_path')

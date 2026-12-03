@@ -35,6 +35,18 @@ def refresh(world):
         if start in blocked or start not in tiles or not tiles[start].walkable:
             continue
         goals = set().union(*(court for origin, court in courts if abs(start[0]-origin[0])+abs(start[1]-origin[1]) <= 16))
+        # Workshops and fields get a direct delivery route to nearby storage.
+        if home.structure_type.value in {'WORKBENCH', 'FARM'}:
+            stores = [s for s in sites if s.structure_type.value == 'STORAGE'
+                      and s.entrance not in blocked
+                      and abs(start[0]-s.entrance[0])+abs(start[1]-s.entrance[1]) <= 16]
+            if stores:
+                goals = {min(stores, key=lambda s: (abs(start[0]-s.entrance[0])+abs(start[1]-s.entrance[1]), str(s.id))).entrance}
+        if not goals:
+            # Small outposts can join an existing road before they have a square.
+            goals = {(s.x, s.y) for s in sites if s.structure_type.value in {'ROAD', 'BRIDGE'}
+                     and abs(start[0]-s.x)+abs(start[1]-s.y) <= 16}
+        goals.discard(start)
         if not goals:
             continue
         queue, parents = [(0, start)], {start:None}

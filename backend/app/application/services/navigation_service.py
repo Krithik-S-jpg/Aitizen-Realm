@@ -3,7 +3,7 @@
 import heapq
 from app.application.services.terrain_elevation import can_step
 from collections import deque
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from app.domain.interfaces.world_repository import IWorldRepository
 from app.domain.models.entity import Entity, EntityKind
@@ -468,10 +468,14 @@ class NavigationService:
             and entity.distance_squared_to(boat.x, boat.y) <= 1
         ):
             cargo = world.inventories[str(boat.id)]
+            transferred = 0.0
             for item, quantity in list(cargo.items.items()):
                 accepted = inventory.add(item, quantity)
                 if accepted:
                     cargo.consume({item: accepted})
+                    transferred += accepted
+            if transferred:
+                entity.metadata["cargo_transfer"] = {"id": str(uuid4()), "tick": tick, "boat_x": boat.x, "boat_y": boat.y, "direction": "unload", "amount": transferred}
         elif boat is None or boat.metadata.get("occupant") != str(entity.id):
             raise ValueError("Board your boat first.")
         elif command == "anchor":
@@ -523,11 +527,15 @@ class NavigationService:
             if not boat.metadata["anchored"]:
                 raise ValueError("Anchor before stowing cargo.")
             cargo = world.inventories[str(boat.id)]
+            transferred = 0.0
             for item, quantity in list(inventory.items.items()):
                 if item in {"shell", "pearl", "seaweed", "mineral", "salvage"}:
                     accepted = cargo.add(item, quantity)
                     if accepted:
                         inventory.consume({item: accepted})
+                        transferred += accepted
+            if transferred:
+                entity.metadata["cargo_transfer"] = {"id": str(uuid4()), "tick": tick, "boat_x": boat.x, "boat_y": boat.y, "direction": "load", "amount": transferred}
         elif command == "disembark":
             candidates = [
                 p

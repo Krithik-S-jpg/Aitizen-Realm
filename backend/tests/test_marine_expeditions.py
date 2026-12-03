@@ -58,6 +58,10 @@ def test_boat_dive_collect_store_save_and_disembark():
     assert sum(inventory.items.values()) > 0
     navigation.boat_command(citizen.id, "store", 10)
     assert world.inventories[str(boat.id)].carried > 0
+    transfer = citizen.metadata['cargo_transfer'].copy()
+    assert transfer['direction'] == 'load' and transfer['amount'] > 0
+    navigation.boat_command(citizen.id, 'store', 10)
+    assert citizen.metadata['cargo_transfer'] == transfer
     restored = World.model_validate_json(world.model_dump_json())
     assert (
         restored.inventories[str(boat.id)].items
@@ -71,6 +75,9 @@ def test_boat_dive_collect_store_save_and_disembark():
     navigation.boat_command(citizen.id, "unload", 11)
     assert world.inventories[str(boat.id)].carried == 0
     assert inventory.carried >= cargo_before
+    assert citizen.metadata['cargo_transfer']['direction'] == 'unload'
+    assert citizen.metadata['cargo_transfer']['id'] != transfer['id']
+    assert restored.entities[str(citizen.id)].metadata['cargo_transfer'] == transfer
 
 
 def test_predator_hunts_and_fish_flee_without_leaving_water():
