@@ -400,6 +400,9 @@ class DecisionService:
                 if plan is not None:
                     plan.status = MovementStatus.CANCELLED
                 active = None
+            from app.application.services.daily_life import advance as advance_daily_life
+            if advance_daily_life(self, world, entity, tick, calendar, threats, active):
+                continue
             if active is None:
                 from app.application.services.village_service import upkeep_action
                 if upkeep_action(self, world, entity, tick, threats):
@@ -585,6 +588,10 @@ class DecisionService:
     def _continue(
         self, world: World, entity: Entity, goal: Goal, action: Action, tick: int
     ) -> None:
+        workplace = world.structures.get(str(action.target.get("structure_id", "")))
+        if workplace and workplace.completed and workplace.structure_type in {StructureType.WORKBENCH, StructureType.FARM}:
+            entity.metadata["workplace_id"] = str(workplace.id)
+            entity.metadata["daily_activity"] = "Working at the " + workplace.structure_type.value.lower()
         if action.action_type == ActionType.HUNT:
             from app.application.services.hunting import advance
             advance(self, world, entity, goal, action, tick)

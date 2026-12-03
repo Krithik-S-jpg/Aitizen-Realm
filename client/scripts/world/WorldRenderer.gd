@@ -1997,7 +1997,9 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 	if bool(entity.get("underwater", false)):
 		_canvas().draw_arc(tile_center, 16, 0, TAU, 24, Color(0.7, 0.9, 1, 0.5), 1.5)
 		return
-	if bool(entity.get("indoors", false)) and str(entity.get("action", "")) == "sleep":
+	if bool(entity.get("indoors", false)):
+		if str(entity.get("action", "")) != "sleep":
+			return
 		var home_position: Variant = entity.get("sleep_home_position")
 		if home_position is Array and home_position.size() == 2:
 			var roof := map_to_local(Vector2i(int(home_position[0]), int(home_position[1])))

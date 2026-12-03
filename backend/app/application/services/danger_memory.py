@@ -12,6 +12,10 @@ def sheltered(world, citizen) -> bool:
 
 def sleeping_home(world, citizen):
     """Resolve an actual occupied residence, including older routine metadata."""
+    if citizen.metadata.get("storm_indoors"):
+        home = world.structures.get(citizen.metadata.get("assigned_home_id", ""))
+        if home and home.completed and str(citizen.id) in home.resident_ids and (citizen.x, citizen.y) == home.entrance:
+            return home
     if citizen.metadata.get("state") != "sleep":
         return None
     homes = sorted(world.structures.values(), key=lambda home: str(home.id))

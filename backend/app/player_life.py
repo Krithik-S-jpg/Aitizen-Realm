@@ -5,6 +5,11 @@ from app.player_dashboard import esc
 def panels(user, world, entity):
     if entity is None or world is None:
         return ''
+    home = world.structures.get(entity.metadata.get("assigned_home_id", ""))
+    workplace = world.structures.get(entity.metadata.get("workplace_id", ""))
+    def place(site):
+        return esc(site.structure_type.value.replace('_', ' ').title()) + f" · ({site.x}, {site.y})" if site and site.completed else 'Not assigned'
+    daily = '<section class="panel"><span class="eyebrow">Daily life</span><h2>Home and work</h2><p><strong>Home</strong> · '+place(home)+'</p><p><strong>Workplace</strong> · '+place(workplace)+'</p><p class="muted">'+esc(entity.metadata.get('daily_activity', 'Following personal needs and available work'))+'</p></section>'
     episodes = sorted(world.episodes.get(str(entity.id), []), key=lambda e: (e.tick, str(e.id)), reverse=True)[:24]
     key = f"{user['uid']}:{getattr(world, 'seed', '')}:{entity.id}"
     rows = ''.join(
@@ -23,7 +28,7 @@ def panels(user, world, entity):
         cards.append('<article class="relationship"><img class="bond-portrait" loading="lazy" src="/account/portrait/'+esc(other.avatar_id.value)+'" alt=""><strong>'+esc(other.name)+'</strong><span class="badge">'+label+'</span><p class="muted">Familiarity '+str(round(bond.familiarity*100))+'% · Trust '+str(round(bond.trust*100))+'%</p><small class="muted">'+str(bond.interactions)+' recorded interactions · Tick '+str(bond.last_interaction_tick)+'</small></article>')
         if len(cards) >= 12:
             break
-    return timeline + '<section class="panel" id="relationships"><span class="eyebrow">People they know</span><h2>Relationships</h2><p class="muted">Your citizen’s recorded perspective</p>'+(''.join(cards) or '<p class="empty">Relationships appear after social encounters.</p>')+'</section>'
+    return daily + timeline + '<section class="panel" id="relationships"><span class="eyebrow">People they know</span><h2>Relationships</h2><p class="muted">Your citizen’s recorded perspective</p>'+(''.join(cards) or '<p class="empty">Relationships appear after social encounters.</p>')+'</section>'
 
 
 SCRIPT = r"""
