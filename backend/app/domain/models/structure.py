@@ -44,6 +44,7 @@ class Structure(BaseModel):
     bed_capacity: int = Field(default=0, ge=0)
     resident_ids: list[str] = Field(default_factory=list)
     inventions: dict[str, dict] = Field(default_factory=dict)
+    animal_habitat: dict = Field(default_factory=dict)
     planted: bool = False
     watered: bool = False
     condition: float = Field(default=100.0, ge=0.0, le=100.0)

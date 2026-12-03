@@ -4,7 +4,7 @@ from app.domain.models.calendar import calendar_at_tick
 from app.domain.models.entity import EntityKind
 from app.domain.models.navigation import MovementStatus
 
-FOOD = ("food", "fruit", "meat", "cooked_meat", "mushroom", "raw_fish", "cooked_fish", "dried_fish", "meal")
+FOOD = ("eggs", "milk", "food", "fruit", "meat", "cooked_meat", "mushroom", "raw_fish", "cooked_fish", "dried_fish", "meal")
 
 
 def record(group, tick, text):

@@ -105,6 +105,8 @@ class NeedsService:
                 )
 
     FOOD_EFFECTS = {
+        "eggs": (12.0, 0.0, 0.0),
+        "milk": (10.0, 0.0, 5.0),
         "dried_fish": (20.0, 0.0, -1.0),
         "meal": (18.0, 0.0, 0.0),
         "cooked_meat": (24.0, 1.0, 0.0),

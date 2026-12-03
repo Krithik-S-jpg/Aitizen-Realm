@@ -252,6 +252,7 @@ func _inspect_record() -> void:
 			return
 		var metadata: Dictionary = record.get("metadata", {})
 		_content.text = "%s\n%s\nHome: (%s, %s) · Stage: %s\nMother: %s · Offspring: %s" % [record.get("name", "Animal"), metadata.get("lifestyle", "No lifestyle observation yet"), metadata.get("home_x", "—"), metadata.get("home_y", "—"), metadata.get("age_stage", "unknown"), metadata.get("mother_id", "Unknown"), metadata.get("offspring_count", 0)]
+		_content.text += "\nCaretaker: %s · Trust: %.0f / 100\nTemperament: %s\nPack: %.0f / %.0f\nLast product: %s\n%s" % [metadata.get("owner_name","None"),float(metadata.get("trust",0)),metadata.get("temperament","Unknown"),float(metadata.get("pack_load",0)),float(metadata.get("pack_capacity",0)),metadata.get("last_product","None"),metadata.get("warning","")]
 	elif _mode == "buildings":
 		_content.text = "%s\nWork: %.1f / %.1f\nSupplied: %s\nStill needed: %s\nBeds: %s · Residents: %s\nStockpile: %s\nFuel: %.1f · Ripe food: %.1f" % [record.get("structure_type", "Building"), float(record.get("progress", 0)), float(record.get("work_required", 0)), str(record.get("materials_delivered", {})), str(record.get("missing_materials", {})), record.get("bed_capacity", 0), record.get("resident_ids", []).size(), str(record.get("stockpile", {}).get("items", {})), float(record.get("fuel", 0)), float(record.get("crop_food", 0))]
 

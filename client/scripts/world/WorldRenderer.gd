@@ -1767,6 +1767,7 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 		_canvas().draw_line(base + Vector2(-9, 2), base + Vector2(9, -4), Color("55483d"), 4.0)
 		return
 	if _draw_buildable_sprite(base, kind):
+		preload("res://scripts/world/DomesticVisuals.gd").habitat(_canvas(),base,structure.get("animal_habitat",{}))
 		if not structure.get("inventions",{}).is_empty():
 			var fresh_water := false
 			var river_water := false
@@ -1944,6 +1945,9 @@ func _draw_animal(tile_center: Vector2, entity: Dictionary) -> void:
 	if _animal_sprite_regions.is_empty():
 		return
 	var species := str(metadata.get("species", "rabbit")).to_lower()
+	var domestic_moving := _simulation_running and float(_entity_motion_amounts.get(str(entity.get("id", "")),0)) > .04
+	if preload("res://scripts/world/DomesticVisuals.gd").animal(_canvas(),tile_center,metadata,_visual_seconds,domestic_moving,float(_entity_facing.get(str(entity.get("id","")),1))):
+		return
 	if not _animal_sprite_regions.has(species):
 		return
 	var action := str(entity.get("action", metadata.get("state", "idle"))).to_lower()

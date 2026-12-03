@@ -10,4 +10,4 @@ def accepts(entity, item):
 
 def foods(entity):
     """Prefer cooked meals; raw meat is not a new edible item."""
-    return [item for item in ("dried_fish", "meal", "cooked_meat", "cooked_fish", "fruit", "food", "mushroom", "meat") if accepts(entity, item)]
+    return [item for item in ("eggs", "milk", "dried_fish", "meal", "cooked_meat", "cooked_fish", "fruit", "food", "mushroom", "meat") if accepts(entity, item)]

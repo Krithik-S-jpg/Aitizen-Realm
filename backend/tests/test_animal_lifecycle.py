@@ -226,8 +226,10 @@ def test_parent_has_recovery_interval_between_litters() -> None:
     assert "pregnant_since_tick" not in mother.metadata
 
 
-def test_population_remains_bounded_through_a_breeding_season() -> None:
-    """Thirty autonomous days produce offspring without exponential overspawn."""
+def test_population_remains_bounded_through_a_breeding_season(monkeypatch) -> None:
+    """Thirty accelerated days produce offspring without exponential overspawn."""
+    from app.domain.models import calendar
+    monkeypatch.setattr(calendar, "_calendar_control", calendar.CalendarControl(ticks_per_day=24))
     service, world = _service()
     mother = _animal(40, "rabbit", "female")
     father = _animal(41, "rabbit", "male", 9, 8)

@@ -175,7 +175,7 @@ def test_diurnal_deer_sleeps_at_night() -> None:
     repository.save(world)
 
     tick = next(t for t in range(get_calendar_control().ticks_per_day * 2)
-                if t % 3 == 0 and calendar_at_tick(t).phase == DayPhase.NIGHT)
+                if t % 2 == 0 and calendar_at_tick(t).phase == DayPhase.NIGHT)
     AnimalService(repository).advance_all(tick=tick)
 
     assert deer.metadata["state"] == "sleep"

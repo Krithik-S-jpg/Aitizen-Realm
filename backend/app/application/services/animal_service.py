@@ -105,6 +105,8 @@ class AnimalService:
             "water_search": 5,
         },
     }
+    for _species, _base in (("dog","deer"),("sheep","goat"),("donkey","goat"),("chicken","duck")):
+        PROFILES[_species] = {**PROFILES[_base], "flight_radius": 2, "habitats": {TerrainType.GRASS,TerrainType.MEADOW,TerrainType.FOREST}}
     WATER_TERRAINS = {TerrainType.WATER, TerrainType.OCEAN, TerrainType.SWAMP}
 
     def __init__(self, repository: IWorldRepository) -> None:
@@ -126,6 +128,8 @@ class AnimalService:
         if world is None:
             return
         calendar = calendar_at_tick(tick)
+        from app.application.services.domestication import initialize
+        initialize(world)
         from app.application.services.habitat_service import advance
         advance(world, tick, calendar)
         for citizen in world.entities.values():
@@ -153,6 +157,9 @@ class AnimalService:
             cadence = min(2, max(1, int(animal.metadata.get("move_cadence", 1))))
             if tick % cadence != animal.id.int % cadence:
                 continue
+            from app.application.services.domestication import animal_tick
+            if animal_tick(self,world,animal,tick,calendar):
+                continue
             self._decide(world, animal, calendar.phase, calendar.season, tick)
 
     def _advance_life_cycles(self, world: World, tick: int, season: Season) -> None:
@@ -171,6 +178,9 @@ class AnimalService:
             history = self._life_history.get(species)
             if history is None:
                 continue
+            if animal.metadata.get("last_age_tick") == tick:
+                continue
+            animal.metadata["last_age_tick"] = tick
             age_ticks = int(animal.metadata.get("age_ticks", 0)) + 24
             animal.metadata["age_ticks"] = age_ticks
             age_days = age_ticks // 24
@@ -243,6 +253,10 @@ class AnimalService:
             world, mother, species, history.territory_radius
         )
         available = max(0, capacity - population)
+        if mother.metadata.get("owner_id"):
+            home = world.structures.get(mother.metadata.get("domestic_home_id", ""))
+            residents = sum(e.active and e.metadata.get("domestic_home_id") == str(home.id) for e in world.entities.values()) if home else 0
+            available = min(available, max(0, home.animal_habitat.get("capacity",4)-residents) if home else 0)
         desired = history.litter_min + (
             (mother.id.int + tick) % (history.litter_max - history.litter_min + 1)
         )
@@ -291,6 +305,9 @@ class AnimalService:
                     "move_cadence": 2,
                 },
             )
+            if mother.metadata.get("owner_id"):
+                child.metadata.update(owner_id=mother.metadata["owner_id"], domestic_home_id=mother.metadata.get("domestic_home_id",""),
+                                      trust=40, temperament="curious")
             world.entities[str(child.id)] = child
         mother.metadata.pop("pregnant_since_tick", None)
         mother.metadata["last_birth_tick"] = tick
