@@ -3,9 +3,8 @@ from types import SimpleNamespace
 from app.application.services.citizen_planner import CitizenPlanner
 
 
-def test_langgraph_structured_proposal_with_mock_ollama(monkeypatch):
+def test_structured_proposal_with_mock_ollama(monkeypatch):
     import pytest
-    pytest.importorskip("langgraph")
     import httpx
     from app.application.services.citizen_planner import propose
     original = httpx.Client

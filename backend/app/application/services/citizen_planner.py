@@ -2,7 +2,6 @@
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
-from typing import TypedDict
 
 import httpx
 from app.application.services.ollama_connection import chat_url, headers
@@ -15,14 +14,7 @@ class Proposal(BaseModel):
     rationale: str = Field(max_length=240)
 
 
-class PlannerState(TypedDict, total=False):
-    observation: dict
-    proposal: dict
-
-
 def propose(observation, model):
-    from langgraph.graph import StateGraph, START, END
-
     def think(state):
         schema = Proposal.model_json_schema()
         schema["properties"]["goal"]["enum"] = state["observation"]["allowed_goals"]
@@ -40,11 +32,7 @@ def propose(observation, model):
                 raise ValueError("Goal not offered")
             return {"proposal": proposal.model_dump()}
 
-    graph = StateGraph(PlannerState)
-    graph.add_node("propose_and_validate", think)
-    graph.add_edge(START, "propose_and_validate")
-    graph.add_edge("propose_and_validate", END)
-    return graph.compile().invoke({"observation": observation})["proposal"]
+    return think({"observation": observation})["proposal"]
 
 
 class CitizenPlanner:
