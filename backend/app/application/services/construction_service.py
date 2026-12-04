@@ -136,6 +136,7 @@ class ConstructionService:
             x=x,
             y=y,
             builder_id=actor_id,
+            crop_kind=("wheat", "vegetables", "roots")[(x+y)%3] if structure_type == StructureType.FARM else "vegetables",
             work_required=work_required,
             materials_required=requirements.copy(),
             bed_capacity={StructureType.SHELTER: 4, StructureType.TENT: 2}.get(

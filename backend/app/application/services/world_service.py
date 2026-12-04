@@ -138,6 +138,10 @@ class WorldService:
                     expired.append(resource_id)
                 continue
             resource.advance_growth(weather_multiplier * season_multiplier * growth_factor(world.retrieve_tile(resource.x, resource.y)))
+            if resource.resource_type == ResourceType.TREE and resource.produce_type == "fruit":
+                resource.orchard_stage = {Season.SPRING:"blossom",Season.SUMMER:"fruit",Season.AUTUMN:"fruit",Season.WINTER:"dormant"}[calendar.season]
+                if resource.orchard_stage != "fruit":
+                    resource.produce_quantity = 0
             if resource.resource_type.value == "TREE":
                 if (
                     resource.visual_state == "fallen"

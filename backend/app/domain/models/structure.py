@@ -45,6 +45,9 @@ class Structure(BaseModel):
     resident_ids: list[str] = Field(default_factory=list)
     inventions: dict[str, dict] = Field(default_factory=dict)
     animal_habitat: dict = Field(default_factory=dict)
+    crop_kind: str = "vegetables"
+    food_storage: str = ""
+    last_crop_tick: int = -1
     planted: bool = False
     watered: bool = False
     condition: float = Field(default=100.0, ge=0.0, le=100.0)

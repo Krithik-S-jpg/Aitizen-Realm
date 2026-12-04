@@ -28,17 +28,9 @@ class NeedsService:
                 StructureType.TORCH,
             }:
                 structure.fuel = max(0.0, structure.fuel - 0.25)
-            if (
-                structure.structure_type == StructureType.FARM
-                and structure.crop_food < 12
-            ):
-                if calendar.temperature_c > 3.0:
-                    from app.application.services.regional_environment import growth_factor
-                    from app.application.services.inventions import water
-                    structure.crop_growth = min(1.0, structure.crop_growth + growth_factor(world.retrieve_tile(structure.x, structure.y)) * (1.3 if "irrigation" in structure.inventions and water(world, structure) else 1.0) / 72.0)
-                if structure.crop_growth >= 1.0:
-                    structure.crop_food = 12.0
-                    structure.crop_growth = 0.0
+            if structure.structure_type == StructureType.FARM:
+                from app.application.services.food_life import grow_crop
+                grow_crop(world,structure,tick,calendar)
         for entity in world.entities.values():
             if not entity.active or entity.needs is None:
                 continue
@@ -105,6 +97,10 @@ class NeedsService:
                 )
 
     FOOD_EFFECTS = {
+        "bread": (24.0, 0.0, 0.0),
+        "vegetable_stew": (25.0, 1.0, 4.0),
+        "fish_stew": (28.0, 1.0, 3.0),
+        "custard": (22.0, 1.0, 1.0),
         "eggs": (12.0, 0.0, 0.0),
         "milk": (10.0, 0.0, 5.0),
         "dried_fish": (20.0, 0.0, -1.0),

@@ -19,6 +19,11 @@ def release(world, actor):
 
 def advance(decisions, world, actor, tick, calendar, threats, active=None):
     storm = calendar.weather.value in {"RAIN", "SNOW"} and calendar.weather_intensity >= .7
+    if actor.metadata.get("food_task"):
+        if not storm:
+            return False
+        from app.application.services.food_life import release as release_food
+        release_food(world, actor, tick)
     task = actor.metadata.get("daily_appointment")
     if active is not None or threats or not safe(actor, tick) or actor.needs.hunger >= 45 or actor.needs.thirst >= 40 or actor.metadata.get("community_task") or any(
         actor.metadata.get(k) for k in ("in_cave", "underwater", "aboard", "carried_by", "infant_carried_by")):
@@ -85,7 +90,7 @@ def advance(decisions, world, actor, tick, calendar, threats, active=None):
                               state="shared_meal", daily_activity="Finished a village meal")
         from app.application.services.memory_service import MemoryService
         MemoryService(decisions._repository).remember(actor.id, EpisodeType.ACTION_RESULT, tick,
-                                   "Ate a meal at the village meeting place.", .35,
-                                   {"routine": task["token"], "structure_id": str(site.id)})
+                                   f"Ate {food.replace('_', ' ')} at the village meeting place.", .35,
+                                   {"routine": task["token"], "structure_id": str(site.id), "meal": food})
     release(world, actor)
     return bool(food)

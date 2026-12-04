@@ -146,6 +146,9 @@ func _render_data() -> void:
 			for material_key: String in stock:
 				records.append([material_key.capitalize(), "%.1f" % float(stock[material_key]), "Carried + communal storage"])
 			_content.text = "Stored supplies across %s inventories. %s / %s structures complete.\nMarket prices and trade routes are not yet simulated." % [economy.get("inventories", 0), economy.get("completed_structures", 0), economy.get("structures", 0)]
+			_content.text += "\nRECENT FOOD WORK"
+			for entry: Dictionary in _data.get("food_history", []).slice(0,8):
+				_content.text += ("\nT%s · %s · %s × %s" % [entry.get("tick",0),entry.get("citizen",""),entry.get("action",""),entry.get("amount",0)]).replace("[","[lb]")
 		_:
 			headings = ["Experiment", "Status", "Seed"]
 			for experiment: Dictionary in _data.get("experiments", []):

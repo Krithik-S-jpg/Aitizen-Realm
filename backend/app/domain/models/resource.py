@@ -44,6 +44,7 @@ class ResourceNode(BaseModel):
     produce_quantity: float = Field(default=0.0, ge=0.0)
     produce_capacity: float = Field(default=0.0, ge=0.0)
     produce_regeneration_per_tick: float = Field(default=0.0, ge=0.0)
+    orchard_stage: str = ""
     visual_state: str = "standing"
     state_changed_tick: int = Field(default=0, ge=0)
 

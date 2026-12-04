@@ -356,6 +356,7 @@ def _format_resource(resource: Any) -> dict[str, Any]:
         "growth": resource.growth,
         "variant": resource.variant,
         "produce_type": resource.produce_type,
+        "orchard_stage": resource.orchard_stage,
         "produce_quantity": resource.produce_quantity,
         "produce_capacity": resource.produce_capacity,
         "reserved_by": resource.reserved_by,

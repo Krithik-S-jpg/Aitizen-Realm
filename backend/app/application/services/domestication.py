@@ -104,11 +104,11 @@ def pack_transfer(world,animal,owner,tick):
         return
     stores=[s for s in world.structures.values() if s.completed and s.structure_type.value=='STORAGE' and owner.distance_squared_to(*s.entrance)<=2 and animal.distance_squared_to(*s.entrance)<=4]
     source,destination=(cargo,stores[0].stockpile) if stores else (own,cargo)
-    if not stores and (own.carried<30 or animal.needs.energy<45):
+    if not stores and ((own.carried<30 and own.items.get("grain",0)<6) or animal.needs.energy<45):
         return
     budget=10
     for item,amount in list(source.items.items()):
-        if not stores and item not in {'wood','stone','ore','clay','fiber','wool'}:
+        if not stores and item not in {'wood','stone','ore','clay','fiber','wool','grain','flour'}:
             continue
         accepted=destination.add(item,min(amount,budget)) if budget>0 else 0
         if accepted:

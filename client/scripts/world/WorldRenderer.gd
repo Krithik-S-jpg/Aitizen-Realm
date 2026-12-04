@@ -1767,6 +1767,14 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 		_canvas().draw_line(base + Vector2(-9, 2), base + Vector2(9, -4), Color("55483d"), 4.0)
 		return
 	if _draw_buildable_sprite(base, kind):
+		if str(structure.get("food_storage","")) == "granary":
+			for sack: int in range(3):
+				var at := base+Vector2(-23+sack*8,2)
+				_canvas().draw_circle(at,5,Color("a88c58"))
+				_canvas().draw_line(at+Vector2(-3,-4),at+Vector2(3,-4),Color("67583e"),1.5)
+		elif str(structure.get("food_storage","")) == "cellar":
+			_canvas().draw_polygon(PackedVector2Array([base+Vector2(-29,0),base+Vector2(-18,-5),base+Vector2(-9,0),base+Vector2(-20,5)]),PackedColorArray([Color("67513d")]))
+			_canvas().draw_line(base+Vector2(-25,0),base+Vector2(-17,3),Color("b5a48a"),2)
 		preload("res://scripts/world/DomesticVisuals.gd").habitat(_canvas(),base,structure.get("animal_habitat",{}))
 		if not structure.get("inventions",{}).is_empty():
 			var fresh_water := false
@@ -1882,12 +1890,29 @@ func _buildable_destination(base: Vector2, kind: String, source: Rect2) -> Rect2
 
 
 func _draw_crop_motion(base: Vector2, structure: Dictionary) -> void:
-	var growth := clampf(float(structure.get("crop_growth", 1.0)), 0.0, 1.0)
+	var growth := clampf(float(structure.get("crop_growth", 0.0)), 0.0, 1.0)
 	var ripe := float(structure.get("crop_food", 0.0)) > 0.0
-	for index: int in range(5):
-		var stem := base + Vector2(-18 + index * 9, -12 + (index % 2) * 4)
+	var crop := str(structure.get("crop_kind", "vegetables"))
+	if ripe:
+		growth = 1.0
+	if growth <= 0.0:
+		return
+	for index: int in range(12):
+		var stem := base + Vector2(-21 + (index % 4) * 12, -16 + (index / 4) * 6)
 		var push := _wind_vector() * _gust(stem, 2.0) * (1.0 + growth * 2.0)
-		_canvas().draw_line(stem, stem + Vector2(0, -4 - growth * 8) + push, Color("d7b85c") if ripe else Color("70a84c"), 1.5)
+		var tip := stem + Vector2(0, -3 - growth * 10) + push
+		var tint := Color("d7b85c") if ripe and crop == "wheat" else Color("70a84c")
+		_canvas().draw_line(stem, tip, tint, 1.3)
+		if crop == "wheat":
+			for ear: int in range(3):
+				var at := tip + Vector2(0, ear * 2.3)
+				_canvas().draw_line(at, at+Vector2(-2.5,-2),tint,1.5)
+				_canvas().draw_line(at, at+Vector2(2.5,-2),tint,1.5)
+		else:
+			_canvas().draw_circle(stem+Vector2(-2,-3)*growth,2.5*growth,Color("54804a"))
+			_canvas().draw_circle(stem+Vector2(2,-4)*growth,2.8*growth,tint)
+			if ripe:
+				_canvas().draw_circle(stem+Vector2(0,-1),1.8,Color("bd8055") if crop == "roots" else Color("8eaa61"))
 
 
 func _draw_fire_physics(origin: Vector2, fuel: float) -> void:
@@ -2449,6 +2474,7 @@ func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
 		_canvas().draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return true
 	if resource_type == "tree" and float(resource.get("growth", 1.0)) > 0.40:
+		var orchard := str(resource.get("orchard_stage", ""))
 		var chop_progress := _active_chop_progress(resource)
 		var impact_shake := 0.0
 		if chop_progress >= 0.0:
@@ -2461,6 +2487,10 @@ func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
 			source
 		)
 		_canvas().draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if orchard == "blossom" and str(resource.get("visual_state", "standing")) == "standing":
+			for bloom: int in range(10):
+				var at := tile_center + Vector2(sin(bloom*2.4)*width*.23,-height*.57+cos(bloom*1.7)*height*.17)
+				_canvas().draw_circle(at,1.8,Color("e5cec1"))
 		if chop_progress >= 0.0:
 			var pulse: float = absf(sin(float(_visual_msec()) * 0.025))
 			for chip_index: int in range(3):

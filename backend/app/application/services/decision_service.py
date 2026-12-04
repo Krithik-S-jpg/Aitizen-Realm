@@ -406,6 +406,9 @@ class DecisionService:
             from app.application.services.inventions import advance as advance_inventions
             if advance_inventions(self, world, entity, tick, calendar, threats, active):
                 continue
+            from app.application.services.food_life import advance as advance_food_life
+            if advance_food_life(self,world,entity,tick,calendar,threats,active):
+                continue
             if active is None:
                 from app.application.services.domestication import care
                 if care(self,world,entity,tick,threats):
@@ -710,7 +713,7 @@ class DecisionService:
                 )
                 if amount <= 0:
                     raise ValueError("No ripe crops or carrying capacity remains.")
-                inventory.add("food", amount)
+                inventory.add("grain" if site.crop_kind == "wheat" else "food", amount)
                 site.crop_food -= amount
                 result = {"harvested_food": amount}
             self._lifecycle.complete(goal, action, tick, result)
@@ -847,6 +850,7 @@ class DecisionService:
                     str(site.id) in world.entity_knowledge[str(entity.id)].structures
                     and site.completed
                     and site.crop_food > 0
+                    and site.crop_kind != "wheat"
                 ):
                     return ActionType.MOVE, self._site_target(
                         world, entity, site.id, "harvest"

@@ -308,6 +308,7 @@ class AnalyticsService:
         return {
             "discovery_journal": journal(world),
             "invention_journal": list(reversed(world.invention_history)),
+            "food_history": list(reversed(world.food_history)),
             "expeditions": reports(world),
             "world": {
                 "seed": world.seed,

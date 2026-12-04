@@ -62,7 +62,7 @@ def cancel(world, actor, tick):
 
 def advance(decisions, world, actor, tick, calendar, threats, active=None):
     task = actor.metadata.get("invention_task")
-    if active or threats or not safe(actor,tick) or actor.needs.hunger >= 40 or actor.needs.thirst >= 40 or actor.needs.energy < 50 or stage(actor) not in {"adult", "elder"} or any(actor.metadata.get(k) for k in ("community_task", "daily_appointment", "in_cave", "underwater", "aboard", "carried_by", "infant_carried_by")) or (calendar.weather.value in {"RAIN","SNOW"} and calendar.weather_intensity >= .7):
+    if active or threats or not safe(actor,tick) or actor.needs.hunger >= 40 or actor.needs.thirst >= 40 or actor.needs.energy < 50 or stage(actor) not in {"adult", "elder"} or any(actor.metadata.get(k) for k in ("food_task", "community_task", "daily_appointment", "in_cave", "underwater", "aboard", "carried_by", "infant_carried_by")) or (calendar.weather.value in {"RAIN","SNOW"} and calendar.weather_intensity >= .7):
         cancel(world,actor,tick)
         return False
     known = world.entity_knowledge.get(str(actor.id))
