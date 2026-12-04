@@ -138,3 +138,42 @@ def test_births_inherit_caretaker_and_obey_pen_capacity():
     assert children[0].metadata['age_stage']=='young'
     service._give_birth(w,pet,'sheep',service._life_history['sheep'],21)
     assert len([e for e in w.entities.values() if e.metadata.get('mother_id')==str(pet.id)])==1
+
+
+def test_bonded_satiated_animal_does_not_drain_caretaker_food():
+    w,a,pet,d,home,inv=fixture()
+    pet.metadata.update(owner_id=str(a.id),trust=70)
+    pet.needs.hunger=0
+    before=inv.items.copy()
+    for tick in range(1,81):
+        care(d,w,a,tick,[])
+    assert inv.items==before
+    pet.needs.hunger=30
+    assert care(d,w,a,81,[])
+    assert pet.needs.hunger==5
+    assert inv.items['meat']<before['meat']
+
+
+def test_partial_spawn_retries_without_replacing_existing_animals():
+    w,a,pet,d,home,inv=fixture()
+    w.seed=72
+    tiles=[t for c in w.chunks.values() for t in c.tiles.values()]
+    for t in tiles:
+        t.walkable=False
+    w.retrieve_tile(1,1).walkable=True
+    initialize(w,0)
+    assert not w.ecology.get('domestic_species_initialized')
+    ids=list(w.ecology['domestic_introduced'])
+    assert len(ids)==1
+    first=w.entities[ids[0]]
+    first.name='Preserve my name'
+    first.active=False
+    for t in tiles:
+        t.walkable=True
+    initialize(w,59)
+    assert len(w.ecology['domestic_introduced'])==1
+    initialize(w,60)
+    assert len(w.ecology['domestic_introduced'])==8
+    assert w.ecology['domestic_species_initialized']
+    assert w.entities[ids[0]] is first and not first.active
+    assert first.name=='Preserve my name'

@@ -129,7 +129,7 @@ class AnimalService:
             return
         calendar = calendar_at_tick(tick)
         from app.application.services.domestication import initialize
-        initialize(world)
+        initialize(world, tick)
         from app.application.services.habitat_service import advance
         advance(world, tick, calendar)
         for citizen in world.entities.values():

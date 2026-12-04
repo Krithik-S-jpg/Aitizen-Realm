@@ -11,10 +11,13 @@ SPECIES = {'dog','chicken','sheep','goat','donkey'}
 FEED = {'dog':('cooked_meat','cooked_fish','dried_fish','meat'), 'default':('food','fruit')}
 
 
-def initialize(world):
+def initialize(world, tick=0):
     if world.ecology.get('domestic_species_initialized') or world.seed is None:
         return
-    world.ecology['domestic_species_initialized']=True
+    if tick < world.ecology.get('domestic_spawn_retry_tick',0):
+        return
+    world.ecology['domestic_spawn_retry_tick']=tick+60
+    introduced=world.ecology.setdefault('domestic_introduced',[])
     occupied={(e.x,e.y) for e in world.entities.values()} | {p for s in world.structures.values() for p in s.footprint}
     cells=sorted((t.x,t.y) for c in world.chunks.values() for t in c.tiles.values()
                  if t.walkable and t.terrain.value in {'GRASS','MEADOW'} and (t.x,t.y) not in occupied
@@ -22,12 +25,18 @@ def initialize(world):
     # Two of each species in suitable loaded habitat, never on a building.
     for index,species in enumerate(('dog','chicken','sheep','donkey')):
         for sex in ('female','male'):
+            identifier=uuid5(NAMESPACE_URL,f'domestic:{world.seed}:{species}:{sex}')
+            if str(identifier) in introduced or str(identifier) in world.entities:
+                if str(identifier) not in introduced:
+                    introduced.append(str(identifier))
+                continue
             if not cells:
                 return
             position=cells.pop((world.seed+index*17+(sex=='male')*7)%len(cells))
-            identifier=uuid5(NAMESPACE_URL,f'domestic:{world.seed}:{species}:{sex}')
+            introduced.append(str(identifier))
             world.entities[str(identifier)]=Entity(id=identifier,kind=EntityKind.ANIMAL,name=f'Stray {species}',x=position[0],y=position[1],needs=NeedsState(),
                 metadata=dict(species=species,sex=sex,age_ticks=60*24,age_days=60,age_stage='adult',state='idle',move_cadence=2))
+    world.ecology['domestic_species_initialized']=True
 
 
 def care(decisions,world,actor,tick,threats):
@@ -44,6 +53,9 @@ def care(decisions,world,actor,tick,threats):
         if not animal.needs:
             continue
         species=animal.metadata['species']
+        # Established companions do not consume rations merely to raise trust.
+        if animal.metadata.get('owner_id') and animal.needs.hunger < 15:
+            continue
         last=animal.metadata.get('last_care',-10000)
         if tick-last<8:
             continue
