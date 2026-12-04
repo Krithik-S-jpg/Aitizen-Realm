@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import TypedDict
 
 import httpx
+from app.application.services.ollama_connection import chat_url, headers
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -26,7 +27,7 @@ def propose(observation, model):
         schema = Proposal.model_json_schema()
         schema["properties"]["goal"]["enum"] = state["observation"]["allowed_goals"]
         with httpx.Client(timeout=httpx.Timeout(45, connect=3), trust_env=False) as client:
-            response = client.post("http://127.0.0.1:11434/api/chat", json={
+            response = client.post(chat_url(), headers=headers(), json={
                 "model": model, "stream": False, "format": schema,
                 "keep_alive": "10m",
                 "options": {"temperature": 0, "num_predict": 100, "num_ctx": 2048},

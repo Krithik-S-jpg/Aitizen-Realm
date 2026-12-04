@@ -1,6 +1,7 @@
 """Read-only citizen conversation; dialogue never executes game actions."""
 import json
 import httpx
+from app.application.services.ollama_connection import chat_url, headers
 
 _busy = False
 
@@ -19,7 +20,7 @@ async def reply(entity, message, model):
     _busy = True
     try:
         async with httpx.AsyncClient(timeout=25, trust_env=False) as client:
-            response = await client.post("http://127.0.0.1:11434/api/chat", json={
+            response = await client.post(chat_url(), headers=headers(), json={
                 "model": model, "stream": False,
                 "options": {"num_predict": 150, "num_ctx": 2048},
                 "messages": [{"role": "system", "content":

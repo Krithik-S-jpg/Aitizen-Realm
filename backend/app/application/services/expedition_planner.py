@@ -3,6 +3,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
+from app.application.services.ollama_connection import chat_url, headers
 
 
 def propose(options, model):
@@ -11,7 +12,7 @@ def propose(options, model):
         "reason": {"type": "string", "maxLength": 240}},
         "required": ["choice", "reason"], "additionalProperties": False}
     with httpx.Client(timeout=httpx.Timeout(25, connect=3), trust_env=False) as client:
-        response = client.post("http://127.0.0.1:11434/api/chat", json={
+        response = client.post(chat_url(), headers=headers(), json={
             "model": model, "stream": False, "format": schema,
             "options": {"temperature": .2, "num_predict": 100},
             "messages": [{"role": "system", "content":
