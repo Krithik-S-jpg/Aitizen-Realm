@@ -151,15 +151,29 @@ func _build_page() -> void:
 	close.pressed.connect(close_page)
 	header.add_child(close)
 
+	# Keep the heading and footer fixed while the creator and roster scroll.
+	var page_scroll := ScrollContainer.new()
+	page_scroll.name = "CitizenPageScroll"
+	page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	page_scroll.follow_focus = true
+	layout.add_child(page_scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 12)
+	page_scroll.add_child(content)
+
 	var subtitle := Label.new()
 	subtitle.text = "Observe individual lives, decisions and needs. Select a citizen to inspect."
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	subtitle.add_theme_color_override("font_color", Color("9db0b6"))
-	layout.add_child(subtitle)
+	content.add_child(subtitle)
 
 	var form_panel := PanelContainer.new()
 	form_panel.add_theme_stylebox_override("panel", _style(Color("102229"), Color("29474e"), 9))
-	layout.add_child(form_panel)
+	content.add_child(form_panel)
 	var creator_shell := VBoxContainer.new()
 	creator_shell.add_theme_constant_override("separation", 8)
 	form_panel.add_child(creator_shell)
@@ -253,10 +267,11 @@ func _build_page() -> void:
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search citizens by name or current action…"
 	_search.text_changed.connect(func(_text: String) -> void: _rebuild_table())
-	layout.add_child(_search)
+	content.add_child(_search)
 	var body := HSplitContainer.new()
+	body.custom_minimum_size.y = 180
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	layout.add_child(body)
+	content.add_child(body)
 	_table = Tree.new()
 	_table.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_table.columns = 6
