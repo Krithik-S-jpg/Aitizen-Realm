@@ -3,7 +3,7 @@
 from typing import Any, NoReturn
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.application.services.communication_service import CommunicationService
@@ -49,7 +49,9 @@ async def player_chat(entity_id: UUID, request: PlayerChatRequest,
         raise HTTPException(409, "Choose a living citizen.")
     if not request.message.strip():
         raise HTTPException(422, "Write a message first.")
-    result = await reply(entity, request.message, settings.OLLAMA_MODEL)
+    from app.application.services.citizen_digest import memory_digest
+    result = await reply(entity, request.message, settings.OLLAMA_MODEL,
+                         memory_digest(service._repository.get(), entity.id))
     if service._repository.get() is None or service._repository.get().entities.get(str(entity_id)) is not entity:
         raise HTTPException(409, "World changed during conversation; select the citizen again.")
     history = entity.metadata.setdefault("player_chat", [])
@@ -238,6 +240,14 @@ def list_entities(
         return [_entity_payload(entity) for entity in service.list_active()]
     except (LookupError, ValueError) as error:
         _raise_entity_error(error)
+
+
+@router.get("/admin/ai-status")
+def ai_status(request: Request):
+    from app.infrastructure.api.v1.checkpoints import require_admin_token
+    from app.application.services.inference_queue import inference_queue
+    require_admin_token(request, request.headers.get("x-admin-token", ""))
+    return inference_queue.status()
 
 
 @router.get("/admin/overview")

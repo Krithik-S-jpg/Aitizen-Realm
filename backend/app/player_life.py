@@ -1,22 +1,24 @@
 """Account-owned life history and directional relationship presentation."""
 from app.player_dashboard import esc
+from app.application.services.citizen_digest import event_digest
 
 
 def panels(user, world, entity):
     if entity is None or world is None:
         return ''
-    home = world.structures.get(entity.metadata.get("assigned_home_id", ""))
-    workplace = world.structures.get(entity.metadata.get("workplace_id", ""))
+    home = getattr(world, "structures", {}).get(entity.metadata.get("assigned_home_id", ""))
+    workplace = getattr(world, "structures", {}).get(entity.metadata.get("workplace_id", ""))
     def place(site):
         return esc(site.structure_type.value.replace('_', ' ').title()) + f" · ({site.x}, {site.y})" if site and site.completed else 'Not assigned'
     daily = '<section class="panel"><span class="eyebrow">Daily life</span><h2>Home and work</h2><p><strong>Home</strong> · '+place(home)+'</p><p><strong>Workplace</strong> · '+place(workplace)+'</p><p class="muted">'+esc(entity.metadata.get('daily_activity', 'Following personal needs and available work'))+'</p></section>'
     episodes = sorted(world.episodes.get(str(entity.id), []), key=lambda e: (e.tick, str(e.id)), reverse=True)[:24]
     key = f"{user['uid']}:{getattr(world, 'seed', '')}:{entity.id}"
     rows = ''.join(
-        f'<article class="memory life-event" data-tick="{e.tick}"><small class="muted">Tick {e.tick} · {esc(e.episode_type.value.title())}</small><p>{esc(e.summary)}</p></article>'
+        f'<article class="memory life-event" data-tick="{e.tick}" data-kind="{esc(e.episode_type.value.replace("_", " "))}"><small class="muted">Tick {e.tick} · {esc(e.episode_type.value.title())}</small><p>{esc(e.summary)}</p></article>'
         for e in episodes
     )
-    timeline = '<section class="panel" id="timeline" data-history-key="'+esc(key)+'"><span class="eyebrow">Your citizen’s story</span><h2>While you were away</h2><p id="visit-summary" class="muted">Latest recorded events · up to 24 entries</p>'+ (rows or '<p class="empty">No recorded events yet.</p>')+'</section>'
+    digest = '<p class="muted">'+esc(event_digest(episodes))+'</p>' if episodes else ''
+    timeline = '<section class="panel" id="timeline" data-history-key="'+esc(key)+'"><span class="eyebrow">Your citizen’s story</span><h2>While you were away</h2><p id="visit-summary" class="muted">Latest recorded events · up to 24 entries</p>'+ digest + (rows or '<p class="empty">No recorded events yet.</p>')+'</section>'
     cards = []
     for bond in sorted(getattr(world, 'social_bonds', {}).values(), key=lambda b: b.last_interaction_tick, reverse=True):
         if bond.source_id != entity.id:
@@ -35,8 +37,8 @@ SCRIPT = r"""
 (()=>{const panel=document.querySelector('#timeline');if(!panel)return;try{
  const key='realm-visit:'+panel.dataset.historyKey,events=[...panel.querySelectorAll('[data-tick]')];
  const stored=localStorage.getItem(key),last=stored===null?null:Number(stored),latest=Math.max(0,...events.map(e=>Number(e.dataset.tick)));
- let count=0;for(const e of events){if(last!==null&&Number(e.dataset.tick)>last){e.classList.add('new-event');count++;}}
- document.querySelector('#visit-summary').textContent=last===null?'Your latest recorded events · first visit on this browser':latest<last?'Earlier world checkpoint · showing recent history':count?count+' new events in the latest 24 entries since your last visit on this browser':'No newer events in the latest recorded history';
+ let count=0;const kinds={};for(const e of events){if(last!==null&&Number(e.dataset.tick)>last){e.classList.add('new-event');count++;const kind=e.dataset.kind;kinds[kind]=(kinds[kind]||0)+1;}}
+ document.querySelector('#visit-summary').textContent=last===null?'Your latest recorded events · first visit on this browser':latest<last?'Earlier world checkpoint · showing recent history':count?count+' new recorded events: '+Object.entries(kinds).map(([k,n])=>n+' '+k).join(' · '):'No newer events in the latest recorded history';
  localStorage.setItem(key,String(latest));
 }catch(e){}})();
 """
