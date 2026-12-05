@@ -1,7 +1,7 @@
 """Read-only citizen conversation; dialogue never executes game actions."""
 import json
 import httpx
-from app.application.services.ollama_connection import chat_url, headers
+from app.application.services.ai_provider import post, apost, model_for
 from app.application.services.inference_queue import inference_queue
 
 
@@ -19,7 +19,7 @@ async def reply(entity, message, model, memories=None):
     try:
         async with inference_queue.async_slot("chat"):
             async with httpx.AsyncClient(timeout=25, trust_env=False) as client:
-                response = await client.post(chat_url(), headers=headers(), json={
+                response = await apost(client, {
                     "model": model, "stream": False,
                     "options": {"num_predict": 150, "num_ctx": 2048},
                     "messages": [{"role": "system", "content":
@@ -32,6 +32,6 @@ async def reply(entity, message, model, memories=None):
                 answer = response.json()["message"]["content"].strip()[:2000]
                 if not answer:
                     raise ValueError("Empty reply")
-                return {"reply": answer, "source": "Ollama · generated dialogue"}
+                return {"reply": answer, "source": ("Gemini" if model.startswith("gemini:") else "Ollama") + " · generated dialogue"}
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         return {"reply": fallback, "source": "Model unavailable · simulation status fallback"}

@@ -4,7 +4,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
-from app.application.services.ollama_connection import chat_url, headers
+from app.application.services.ai_provider import post, apost, model_for
 from app.application.services.inference_queue import inference_queue
 
 
@@ -12,7 +12,7 @@ def context_for(world, citizen, partner):
     knowledge = world.entity_knowledge[str(citizen.id)]
     history = [m for m in citizen.metadata.get("conversation", [])
                if {m.get("sender_id"), m.get("recipient_id")} == {str(citizen.id), str(partner.id)}][-6:]
-    return {"name": citizen.name, "partner": partner.name, "diet": citizen.diet,
+    return {"ai_model": model_for(citizen), "name": citizen.name, "partner": partner.name, "diet": citizen.diet,
             "cave_findings": list(citizen.metadata.get("cave_discoveries", {}).values())[-3:],
             "cave_warning": citizen.metadata.get("cave_warning", {}),
             "reported_cave_routes": list(citizen.metadata.get("reported_cave_routes", {}).values())[-2:],
@@ -37,8 +37,8 @@ def generate(contexts, model):
     with inference_queue.slot("dialogue"):
         with httpx.Client(timeout=httpx.Timeout(30, connect=3), trust_env=False) as client:
             for context in contexts:
-                response = client.post(chat_url(), headers=headers(), json={
-                    "model": model, "stream": False, "options": {"temperature": .75, "num_predict": 100, "num_ctx": 2048},
+                response = post(client, {
+                    "model": context.get("ai_model", model), "stream": False, "options": {"temperature": .75, "num_predict": 100, "num_ctx": 2048},
                     "messages": [{"role": "system", "content":
                         "You are a citizen in a simulated village talking naturally to a nearby companion. "
                         "You may choose any conversational topic: everyday life, humor, art, beliefs, ethics, friendship, "
@@ -104,7 +104,7 @@ class CitizenDialogue:
                 shared = {"discoveries": share}
                 if any(word in line.lower() for word in ("cave", "passage", "tunnel")):
                     shared["cave_routes"] = list(speaker.metadata.get("cave_maps", {}))[-1:]
-                service.send(speaker.id, listener.id, line, tick, shared, origin="local_llm")
+                service.send(speaker.id, listener.id, line, tick, shared, origin="gemini" if speaker.metadata.get("ai_mode") == "gemini" else "local_llm")
                 speaker.metadata["dialogue_status"] = "Spoke in own words · local LLM"
         except (ValueError, KeyError, TypeError, httpx.HTTPError):
             for citizen in (a, b):

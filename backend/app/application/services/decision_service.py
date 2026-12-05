@@ -196,14 +196,16 @@ class DecisionService:
             options.sort(key=lambda candidate: -candidate.score)
         from app.core.config import settings
         mode = entity.metadata.get("ai_mode", "local_llm" if settings.LLM_CITIZEN_ID == str(entity.id) else "utility")
-        if mode == "local_llm" and settings.OLLAMA_MODEL:
+        from app.application.services.ai_provider import model_for
+        selected_model = model_for(entity)
+        if mode in {"local_llm", "gemini"} and selected_model:
             from app.application.services.citizen_planner import planner
             # Urgent motives cannot be demoted by a language model.
             urgent = options and options[0].score >= .8 and options[0].goal_type in {
                 GoalType.SATISFY_HUNGER, GoalType.SATISFY_THIRST, GoalType.REST, GoalType.SEEK_SAFETY
             }
             if options and not urgent:
-                options = planner.rank(world, entity, options, tick, settings.OLLAMA_MODEL)
+                options = planner.rank(world, entity, options, tick, selected_model)
         for option in options:
             try:
                 action_type, target = self._action_for(world, entity, option.goal_type)

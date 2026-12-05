@@ -50,7 +50,8 @@ async def player_chat(entity_id: UUID, request: PlayerChatRequest,
     if not request.message.strip():
         raise HTTPException(422, "Write a message first.")
     from app.application.services.citizen_digest import memory_digest
-    result = await reply(entity, request.message, settings.OLLAMA_MODEL,
+    from app.application.services.ai_provider import model_for
+    result = await reply(entity, request.message, model_for(entity),
                          memory_digest(service._repository.get(), entity.id))
     if service._repository.get() is None or service._repository.get().entities.get(str(entity_id)) is not entity:
         raise HTTPException(409, "World changed during conversation; select the citizen again.")
@@ -87,6 +88,8 @@ def change_ai_mode(entity_id: UUID, request: AIModeRequest,
                    service: NavigationService = Depends(get_navigation_service)) -> dict:
     from app.application.services.citizen_planner import set_ai_mode
     from app.core.config import settings
+    if request.mode == "gemini" and not (settings.GEMINI_MODEL and settings.GEMINI_API_KEY.get_secret_value()):
+        raise HTTPException(409, "Configure GEMINI_API_KEY and GEMINI_MODEL on the backend first.")
     if request.mode == "local_llm" and not settings.OLLAMA_MODEL:
         raise HTTPException(409, "Configure OLLAMA_MODEL on the backend first.")
     world = service._repository.get()

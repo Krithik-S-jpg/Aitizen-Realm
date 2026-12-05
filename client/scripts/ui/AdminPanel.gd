@@ -399,9 +399,9 @@ func _build_page() -> void:
 		if not _selection.is_empty():
 			dive_requested.emit(str(_selection.get("id", ""))))
 	detail_column.add_child(dive)
-	for ai_mode: String in ["utility", "local_llm"]:
+	for ai_mode: String in ["utility", "local_llm", "gemini"]:
 		var ai_button := Button.new()
-		ai_button.text = "Use Utility AI" if ai_mode == "utility" else "Use Local LLM + fallback"
+		ai_button.text = "Use Utility AI" if ai_mode == "utility" else "Use Gemini + fallback" if ai_mode == "gemini" else "Use Ollama + fallback"
 		ai_button.tooltip_text = "Changes this citizen's next decision. Local LLM citizens share a bounded queue; Utility AI stays active while waiting."
 		ai_button.pressed.connect(func() -> void:
 			if not _selection.is_empty():
@@ -717,7 +717,7 @@ func _update_conversation_text() -> void:
 		message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		contents.add_child(message)
 		var stamp := Label.new()
-		stamp.text = "%s · Tick %d" % ["Local LLM" if entry.get("origin", "simulation") == "local_llm" else "Simulation", int(entry.get("tick", 0))]
+		stamp.text = "%s · Tick %d" % ["Gemini" if entry.get("origin") == "gemini" else "Ollama" if entry.get("origin", "simulation") == "local_llm" else "Simulation", int(entry.get("tick", 0))]
 		stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		stamp.add_theme_font_size_override("font_size", 11)
 		contents.add_child(stamp)
@@ -737,7 +737,7 @@ func _conversation_peer(entry: Dictionary) -> String:
 
 func _ai_label(entity: Dictionary) -> String:
 	var mode := str(entity.get("ai_mode", entity.get("metadata", {}).get("ai_mode", "unknown")))
-	return "Local LLM" if mode == "local_llm" else "Utility AI" if mode == "utility" else "Not reported"
+	return "Gemini" if mode == "gemini" else "Ollama" if mode == "local_llm" else "Utility AI" if mode == "utility" else "Not reported"
 
 func _add_agent_row(entity: Dictionary) -> void:
 	var row_panel := PanelContainer.new()

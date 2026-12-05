@@ -192,8 +192,9 @@ class CommunicationService:
                     self.send(recipient.id, sender.id, "I am hungry. Do you have food to spare?", tick)
                 continue
             from app.application.services.conversation_topics import discuss
-            if settings.OLLAMA_MODEL:
-                dialogue.request(world, sender, recipient, tick, settings.OLLAMA_MODEL)
+            from app.application.services.ai_provider import model_for
+            if model_for(sender) and model_for(recipient):
+                dialogue.request(world, sender, recipient, tick, model_for(sender))
             else:
                 discuss(self, world, sender, recipient, tick)
 

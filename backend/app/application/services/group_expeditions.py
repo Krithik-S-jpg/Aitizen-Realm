@@ -119,7 +119,8 @@ def advance(decisions, world, tick, daylight):
         if trip["phase"] == "planning":
             from app.application.services.expedition_planner import planner
             from app.core.config import settings
-            choice = planner.choose(world, trip, tick, settings.OLLAMA_MODEL)
+            from app.application.services.ai_provider import model_for
+            choice = planner.choose(world, trip, tick, model_for(members[0]))
             if choice is None:
                 controlled.update(trip["members"])
                 continue
@@ -240,7 +241,8 @@ def advance(decisions, world, tick, daylight):
             trip["reason"] = "Investigate a personally known historical clue together"
         trip.update(trip["options"][0])
         trip.update(equipment_required=True, planner="utility")
-        if settings.OLLAMA_MODEL and any(e.metadata.get("ai_mode") == "local_llm" for e in members):
+        from app.application.services.ai_provider import model_for
+        if model_for(leader) and leader.metadata.get("ai_mode") in {"local_llm", "gemini"}:
             trip.update(phase="planning", reason="Local planner choosing a known itinerary")
         for e in members:
             e.metadata["group_expedition"] = key
