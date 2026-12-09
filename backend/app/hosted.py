@@ -123,6 +123,9 @@ class HostedBackend:
             response = RedirectResponse("/account", status_code=303)
             response.delete_cookie("__Host-aitizen", secure=True, httponly=True, samesite="strict")
             return await response(scope, receive, send)
+        if scope["type"] == "http" and path == "/admin/ai" and method == "GET":
+            from app.ai_monitor import monitor_page
+            return await monitor_page()(scope, receive, send)
         if scope["type"] == "http" and path == "/admin/world" and method in ("GET", "POST"):
             from app.shared_world_admin import shared_world_page
             return await shared_world_page(scope, receive, send)

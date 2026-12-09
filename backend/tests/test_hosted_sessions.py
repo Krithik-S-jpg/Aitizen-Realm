@@ -45,6 +45,7 @@ def test_sessions():
     assert client.get('/auth-assets/not-public').status_code == 401
     assert client.get('/healthz').status_code == 200
     assert client.get('/state').status_code == 401
+    assert client.get('/admin/ai').status_code == 401
     assert client.post('/login', data={'key':TOKEN}).status_code == 403
     assert client.post('/login', data={'key':'wrong'}, headers=ORIGIN).status_code == 401
     response = client.post('/login', data={'key':TOKEN}, headers=ORIGIN, follow_redirects=False)
@@ -53,6 +54,8 @@ def test_sessions():
     assert 'HttpOnly' in cookie and 'Secure' in cookie and 'SameSite=strict' in cookie
     assert TOKEN not in cookie
     assert client.get('/state').status_code == 200
+    assert client.get('/admin/ai').status_code == 200
+    assert 'AI status' in client.get('/admin/ai').text
     assert client.post('/state', headers={'Origin':'https://evil.example'}).status_code == 401
     assert client.post('/state', headers=ORIGIN).status_code == 200
     with client.websocket_connect('wss://testserver/ws', headers=ORIGIN) as ws:

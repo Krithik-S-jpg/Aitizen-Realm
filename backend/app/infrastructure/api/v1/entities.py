@@ -248,9 +248,9 @@ def list_entities(
 @router.get("/admin/ai-status")
 def ai_status(request: Request):
     from app.infrastructure.api.v1.checkpoints import require_admin_token
-    from app.application.services.inference_queue import inference_queue
     require_admin_token(request, request.headers.get("x-admin-token", ""))
-    return inference_queue.status()
+    from app.ai_monitor import status_payload
+    return status_payload()
 
 
 @router.get("/admin/overview")

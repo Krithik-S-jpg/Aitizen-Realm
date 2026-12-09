@@ -3,6 +3,7 @@ import json
 import httpx
 from app.core.config import settings
 from app.application.services.ollama_connection import chat_url, headers
+from app.application.services.provider_health import provider_health
 
 
 def model_for(entity):
@@ -32,6 +33,9 @@ def request_for(payload):
 def normalize(response, model):
     response.raise_for_status()
     if not model.startswith('gemini:'):
+        content = response.json().get('message', {}).get('content')
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError('Ollama returned no text')
         return response
     data = response.json()
     if data.get('status') != 'completed':
@@ -44,10 +48,27 @@ def normalize(response, model):
 
 
 def post(client, payload):
-    url, auth, body = request_for(payload)
-    return normalize(client.post(url, headers=auth, json=body), payload['model'])
+    provider = 'gemini' if payload['model'].startswith('gemini:') else 'ollama'
+    provider_health.begin(provider)
+    try:
+        url, auth, body = request_for(payload)
+        result = normalize(client.post(url, headers=auth, json=body), payload['model'])
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        provider_health.finish(provider, error)
+        raise
+    provider_health.finish(provider)
+    return result
 
 
 async def apost(client, payload):
-    url, auth, body = request_for(payload)
-    return normalize(await client.post(url, headers=auth, json=body), payload['model'])
+    import asyncio
+    provider = 'gemini' if payload['model'].startswith('gemini:') else 'ollama'
+    provider_health.begin(provider)
+    try:
+        url, auth, body = request_for(payload)
+        result = normalize(await client.post(url, headers=auth, json=body), payload['model'])
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, asyncio.CancelledError) as error:
+        provider_health.finish(provider, error)
+        raise
+    provider_health.finish(provider)
+    return result

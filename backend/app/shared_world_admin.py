@@ -38,5 +38,5 @@ async def shared_world_page(scope, receive, send):
 <button name="open" value="yes">Set this world and open player joins</button><button name="open" value="no">Save name and close new joins</button></form>
 <small>New sign-ins receive one autonomous citizen in this world. Returning players keep their citizen. Closing joins does not remove existing citizens.</small>
 <p>After changing this setting, pause and save the world in game Settings. Load that save after a server restart to restore the designation and citizen links.</p>
-<a class="google" href="/game/">Return to the game</a><a class="admin-link" href="/account">Player portal</a>'''
+<a class="google" href="/game/">Return to the game</a><a class="admin-link" href="/admin/ai">AI status and recovery</a><a class="admin-link" href="/account">Player portal</a>'''
     return await realm_page(content)(scope,receive,send)
