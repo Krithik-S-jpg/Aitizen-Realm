@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     OLLAMA_MODEL: str = ""
     OLLAMA_BASE_URL: str = "http://127.0.0.1:11434"
     OLLAMA_API_KEY: SecretStr = SecretStr("")
+    INSTABOX_API_KEY: SecretStr = SecretStr("")
+    INSTABOX_MACHINE_ID: str = ""
     SUPABASE_URL: str = ""
     SUPABASE_SECRET_KEY: SecretStr = SecretStr("")
     CHECKPOINT_ADMIN_TOKEN: SecretStr = SecretStr("")

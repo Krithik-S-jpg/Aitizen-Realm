@@ -7,6 +7,7 @@ def status_payload():
     from app.application.services.provider_health import provider_health
     from app.application.services.inference_queue import inference_queue
     from app.application.services.recovery_service import status as recovery
+    from app.application.services.instabox_lease import activity_lease
     from app.infrastructure.api.dependencies import get_entity_service
     health = provider_health.snapshot()
     providers = {}
@@ -23,7 +24,7 @@ def status_payload():
          'decision': entity.metadata.get('llm_planner', {}).get('status', 'No model decision recorded')}
         for entity in world.entities.values()]
     return {**inference_queue.status(), 'providers': providers, 'citizens': citizens,
-            'world_loaded': world is not None, 'recovery': dict(recovery)}
+            'world_loaded': world is not None, 'recovery': dict(recovery), 'instabox_lease': dict(activity_lease.status)}
 
 
 def monitor_page():
@@ -42,7 +43,7 @@ async function refresh(){el('refresh').disabled=true;try{
 const r=await fetch('/api/v1/entities/admin/ai-status',{cache:'no-store'});if(!r.ok)throw Error(r.status===401?'Sign in as administrator again.':'Status unavailable. Try again.');const d=await r.json();
 el('notice').textContent=(d.world_loaded?'World loaded':'No world loaded')+' · Updated '+new Date().toLocaleTimeString();el('providers').replaceChildren();
 for(const [name,p] of Object.entries(d.providers)){const card=add(el('providers'),'article','');add(card,'h2',name==='ollama'?'Ollama':'Gemini');add(card,'p',p.state);if(p.error)add(card,'p','Last failure: '+p.error);if(p.retry_in_seconds)add(card,'p','Retry eligible in '+p.retry_in_seconds+' seconds');if(p.last_success)add(card,'small','Last success: '+new Date(p.last_success).toLocaleString())}
-el('queue').textContent='Queue: '+d.waiting+' waiting · Active: '+(d.active||'none')+' · Completed: '+d.completed+' · Failed: '+d.failed;
+el('queue').textContent='Queue: '+d.waiting+' waiting · Active: '+(d.active||'none')+' · Completed: '+d.completed+' · Failed: '+d.failed+' · InstaBox: '+d.instabox_lease.state;
 el('recovery').textContent='Local recovery: '+d.recovery.state+' · Last saved tick: '+(d.recovery.last_saved_tick??'none')+' · Restored tick: '+(d.recovery.restored_tick??'none');
 el('citizens').replaceChildren();for(const c of d.citizens){const row=add(el('citizens'),'tr','');for(const value of [c.name,c.mode,c.decision])add(row,'td',value)}
 }catch(e){el('notice').textContent=e.message}finally{el('refresh').disabled=false}}

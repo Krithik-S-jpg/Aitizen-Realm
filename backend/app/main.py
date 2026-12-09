@@ -2,6 +2,8 @@
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+import asyncio
+from contextlib import suppress
 
 from fastapi import FastAPI
 
@@ -40,11 +42,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     from app.application.services.recovery_service import restore_recovery
     await restore_recovery()
 
-    yield
-
-    # 3. Shutdown cleanup (e.g. stop engine)
-    engine_service = get_engine_service()
-    await engine_service.stop_simulation()
+    from app.application.services.instabox_lease import activity_lease
+    lease_task = asyncio.create_task(activity_lease.run())
+    try:
+        yield
+    finally:
+        lease_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await lease_task
+        engine_service = get_engine_service()
+        await engine_service.stop_simulation()
 
 
 app = FastAPI(
