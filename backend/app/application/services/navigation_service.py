@@ -677,6 +677,11 @@ class NavigationService:
 
     @staticmethod
     def _structure_blocks(world: World, x: int, y: int) -> bool:
+        tile = world.retrieve_tile(x,y)
+        if tile and float(tile.metadata.get('snow_cover',0)) >= .9 and any(s.completed and s.structure_type==StructureType.ROAD and (x,y) in s.footprint for s in world.structures.values()):
+            return True
+        if any(s.crossing_closed and (x,y) in s.footprint for s in world.structures.values()):
+            return True
         return any(
             resource.x == x
             and resource.y == y

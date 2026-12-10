@@ -272,7 +272,11 @@ def get_live_scene(
     tick = get_engine_service().get_current_tick().value
     return {
         "resources": get_live_resources(world_service),
-        "weather_alerts": world.ecology.get("weather_physics",{}).get("alerts",[]) if world else [],
+        "weather_alerts": (world.ecology.get("weather_physics",{}).get("alerts",[]) +
+            [{"id": f"season:{e['tick']}:{i}", "tick":e['tick'], "title":e['kind'].replace('_',' ').title(),
+              "summary":e['text'], "event_type":"season", "severity":"warning" if e['kind'] in {'food_shortage','crossing_closed','crop_loss'} else "info",
+              "x":e['x'], "y":e['y']} for i,e in enumerate(world.seasonal_events[-8:])
+             if e['kind'] in {'season','food_shortage','food_recovery','crossing_closed','crossing_reopened','new_resident'} and tick-e['tick']<=48]) if world else [],
         "weather_patches": [p for p in world.weather_patches if p["expires"] > tick] if world is not None else [],
         "surface_conditions": [[t.x, t.y, round(float(t.metadata.get("snow_cover",0)),2),
                                 round(float(t.metadata.get("surface_wetness",0)),2)]

@@ -11,6 +11,9 @@ def panels(user, world, entity):
     def place(site):
         return esc(site.structure_type.value.replace('_', ' ').title()) + f" · ({site.x}, {site.y})" if site and site.completed else 'Not assigned'
     daily = '<section class="panel"><span class="eyebrow">Daily life</span><h2>Home and work</h2><p><strong>Home</strong> · '+place(home)+'</p><p><strong>Workplace</strong> · '+place(workplace)+'</p><p class="muted">'+esc(entity.metadata.get('daily_activity', 'Following personal needs and available work'))+'</p></section>'
+    season = getattr(world, 'seasonal_life', {})
+    if season:
+        daily += '<section class="panel"><span class="eyebrow">Village seasons</span><h2>'+esc(str(season.get('season','')).title())+'</h2><p>'+esc(entity.metadata.get('seasonal_priority',''))+'</p></section>'
     episodes = sorted(world.episodes.get(str(entity.id), []), key=lambda e: (e.tick, str(e.id)), reverse=True)[:24]
     key = f"{user['uid']}:{getattr(world, 'seed', '')}:{entity.id}"
     rows = ''.join(

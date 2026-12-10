@@ -24,6 +24,7 @@ def context_for(world, citizen, partner):
             "needs": citizen.needs.model_dump() if citizen.needs else {},
             "activity": citizen.metadata.get("state", "idle"),
             "reason": citizen.metadata.get("last_decision_reason", "Unknown"),
+            "seasonal_priority": citizen.metadata.get("seasonal_priority", ""),
             "memories": [e.summary[:240] for e in sorted(world.episodes.get(str(citizen.id), []),
                          key=lambda e: (e.importance, e.tick), reverse=True)[:5]],
             "known_places": [{"x": r.x, "y": r.y, "last_seen": r.last_seen_tick,

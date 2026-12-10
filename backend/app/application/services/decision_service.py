@@ -69,6 +69,9 @@ class DecisionService:
             if option.goal_type == GoalType.GATHER and entity.metadata.get("village_food_shortage"):
                 option.score = max(option.score, .78)
                 option.reason = "Build up the village food reserve before the next season."
+            if option.goal_type == GoalType.GATHER and entity.metadata.get('seasonal_priority','').startswith(('Harvest','Preserve','Keep fires')):
+                option.score = max(option.score, .6)
+                option.reason = entity.metadata['seasonal_priority']
             if option.goal_type == GoalType.EXPLORE and self._social_target(
                 world, entity
             ):
@@ -403,6 +406,9 @@ class DecisionService:
                     plan.status = MovementStatus.CANCELLED
                 active = None
             from app.application.services.daily_life import advance as advance_daily_life
+            from app.application.services.seasonal_life import advance as advance_seasonal
+            if advance_seasonal(self, world, entity, tick, calendar, threats, active):
+                continue
             if advance_daily_life(self, world, entity, tick, calendar, threats, active):
                 continue
             from app.application.services.inventions import advance as advance_inventions
@@ -904,6 +910,12 @@ class DecisionService:
             return ActionType.REST, {}
         if goal_type == GoalType.GATHER:
             inventory = world.inventories[str(entity.id)]
+            if entity.metadata.get('seasonal_priority','').startswith('Harvest') and entity.diet!='vegetarian' and inventory.items.get('cooked_fish',0)<4:
+                try:
+                    from app.application.services.fishing import target as seasonal_fishing
+                    return seasonal_fishing(self,world,entity)
+                except ValueError:
+                    pass
             if entity.metadata.get("village_food_shortage"):
                 for food in ("eggs", "milk", "dried_fish", "meal", "cooked_fish", "fruit", "food", "mushroom", "meat"):
                     if inventory.items.get(food, 0) >= 4:
@@ -1304,6 +1316,8 @@ class DecisionService:
         elif DecisionService._road_target(world, entity) is not None:
             milestones.append(ConstructionService.BLUEPRINTS[StructureType.ROAD][0])
 
+        if entity.metadata.get('seasonal_priority', '').startswith(('Preserve', 'Keep fires')):
+            milestones.insert(0, {'wood': 4.0})
         resource_types = {
             "wood": {ResourceType.TREE, ResourceType.LOG, ResourceType.STUMP},
             "stone": {ResourceType.STONE},

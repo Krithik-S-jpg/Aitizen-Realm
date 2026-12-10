@@ -238,6 +238,8 @@ class World(BaseModel):
     secrets_initialized: bool = False
     hydrology: dict[str, Any] = Field(default_factory=dict)
     ecology: dict[str, Any] = Field(default_factory=dict)
+    seasonal_life: dict[str, Any] = Field(default_factory=dict)
+    seasonal_events: list[dict[str, Any]] = Field(default_factory=list)
     editor_history: list[dict[str, Any]] = Field(default_factory=list)
     editor_revision: int = 0
     weather_patches: list[dict[str, Any]] = Field(default_factory=list)

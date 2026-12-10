@@ -66,6 +66,8 @@ def advance_village(world, tick):
         record(group, tick, f"Day {calendar.day}: {len(members)} residents, {beds} beds; "
                f"food {max(0, edible-spoiled):.1f}/{group.reserve_target:.0f} reserve target; "
                f"{spoiled:.1f} food spoiled, {injured} citizens need recovery.")
+    from app.application.services.seasonal_life import advance_world
+    advance_world(world, tick)
 
 
 def upkeep_action(decisions, world, citizen, tick, threats):

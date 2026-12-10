@@ -19,6 +19,9 @@ def release(world, actor):
 
 def advance(decisions, world, actor, tick, calendar, threats, active=None):
     storm = calendar.weather.value in {"RAIN", "SNOW"} and calendar.weather_intensity >= .7
+    # Cold winter evenings are indoor gatherings even without a severe storm.
+    storm = storm or (getattr(getattr(calendar,'season',None),'value','') == 'WINTER'
+                      and calendar.temperature_c < 3 and (calendar.hour >= 17 or calendar.hour < 8))
     if actor.metadata.get("food_task"):
         if not storm:
             return False

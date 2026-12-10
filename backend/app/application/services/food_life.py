@@ -36,7 +36,7 @@ def grow_crop(world,site,tick,calendar):
     irrigation=1.3 if 'irrigation' in site.inventions and water(world,site) else 1
     site.crop_growth=min(1,site.crop_growth+growth_factor(world.retrieve_tile(site.x,site.y))*speed*irrigation/72)
     if site.crop_growth>=1:
-        site.crop_food=12
+        site.crop_food=12*(1-site.crop_stress*.75)
         site.crop_growth=0
         site.planted=False
 

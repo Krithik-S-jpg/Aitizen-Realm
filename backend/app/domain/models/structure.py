@@ -49,6 +49,9 @@ class Structure(BaseModel):
     food_storage: str = ""
     last_crop_tick: int = -1
     planted: bool = False
+    crop_stress: float = Field(default=0, ge=0, le=1)
+    seasonal_tended_day: int = -1
+    crossing_closed: bool = False
     watered: bool = False
     condition: float = Field(default=100.0, ge=0.0, le=100.0)
     last_upkeep_day: int = Field(default=0, ge=0)
