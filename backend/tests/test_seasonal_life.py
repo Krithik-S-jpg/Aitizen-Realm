@@ -156,3 +156,23 @@ def test_market_upgrade_rechecks_materials_at_completion():
     assert not s.market_stall
     assert inv.items=={'wood':6,'fiber':3}
     assert not any(e['kind']=='build_market' for e in w.seasonal_events)
+
+
+def test_market_visitor_takes_real_stock_once():
+    w,a,b,d,s,inv=setup('drying'); s.structure_type=StructureType.STORAGE
+    s.market_stall=True; s.stockpile.items={'food':2}; inv.items.clear()
+    a.needs.hunger=20
+    for tick in (1,2,3,3): seasons.advance(d,w,a,tick,calendar(),[])
+    assert inv.items=={'food':1} and s.stockpile.items=={'food':1}
+
+
+def test_meeting_reservations_do_not_overlap_and_persist():
+    from app.application.services.meeting_space import destination
+    w,a,b,d,s,inv=setup('drying')
+    first=destination(w,a,s)
+    assert first is not None
+    a.metadata['daily_appointment']={'destination':first}
+    second=destination(w,b,s)
+    assert second is not None and second != first
+    restored=World.model_validate_json(w.model_dump_json())
+    assert restored.entities[str(a.id)].metadata['daily_appointment']['destination']==first

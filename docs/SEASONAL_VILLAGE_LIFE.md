@@ -39,6 +39,35 @@ fish and fuel logs. These are tool and material animations, not newly illustrate
 full-body frame sets. Reduced detail disables extra particles and awning motion.
 Closed bridges display a crossed timber barrier.
 
+Market visitors collect one diet-compatible food from real stall reserves;
+there is no currency or free stock. A single attendant can work at each stall
+at a time, with one attendance per citizen per day. Market work and outdoor
+meals reserve distinct walkable nearby spots, persisted with appointments.
+Navigation still validates the route and cancels unreachable appointments.
+
+Deciduous foliage uses calendar-driven tint progression; high-detail autumn
+trees draw at most two falling leaves per visible tree. Existing snow masks
+follow actual surface snow. Farms show growth, stress droop and bare-field
+stubble. Severe storms wear roofs, visible damage disappears with repairs,
+and the tile inspector explains condition, crop stress and empty reserves.
+These effects share the existing culled rendering pass; no extra nodes or
+unbounded particle emitters are created. Full leafless winter tree artwork
+and economic buying/selling remain outside this implementation.
+
 Seasonal bookkeeping runs once per observed simulation day, without a full
 terrain scan. Repaired bridges are reconciled each tick. Hosted FPS and long-run
 economic balance still require live gameplay testing.
+
+Local compatibility-renderer stress test (1152x648, 64x64 terrain, 520 resources,
+48 characters, 24 farms/stalls, autumn/rain): optimized high-detail run averaged
+31.2 FPS, p95 43.67 ms. A later performance-mode run averaged 19.7 FPS, p95
+65.40 ms, 1185 draw calls versus 1416 at high detail. This variability is a
+failed reliable-30-FPS gate, not evidence of smooth hosted performance.
+Ambient tree redraws are capped at 48 visible trees (zero in performance mode),
+static resource redraws are skipped, and unchanged draw ranks are retained.
+The benchmark keeps its existing 55 FPS desktop gate; --performance uses the
+requested 30 FPS target. Hosted-browser profiling remains outstanding.
+After replacing the fixed mature-farm overlay, the final performance-mode run
+averaged 46.5 FPS, median 19.76 ms, p95 31.07 ms, worst 44.48 ms. It passed the
+local average-FPS gate, but earlier variability and occasional long frames
+mean this is not a guarantee of a locked hosted-browser frame rate.

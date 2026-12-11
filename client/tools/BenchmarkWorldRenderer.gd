@@ -12,6 +12,9 @@ func _run() -> void:
 		return
 	root.size = Vector2i(1152, 648)
 	var renderer := WorldRenderer.new()
+	var performance_mode := "--performance" in OS.get_cmdline_user_args()
+	if performance_mode:
+		renderer.set_visual_quality("performance")
 	renderer.position = Vector2(576, 64)
 	root.add_child(renderer)
 	var tiles: Dictionary = {}
@@ -46,7 +49,11 @@ func _run() -> void:
 		"weather": "RAIN", "weather_intensity": 0.8,
 		"wind_speed": 12.0, "wind_direction": 75.0, "feels_like_c": 4.0
 	})
-	renderer.render_world(tiles, resources, [], entities)
+	var structures: Array = []
+	for i: int in range(24):
+		structures.append({"id":"season-site-%d" % i,"x":4+i%8*2,"y":4+i/8*3,"structure_type":"farm" if i%2 else "storage","completed":true,"progress_ratio":1.0,"condition":55,"market_stall":i%2==0,"stockpile":{"items":{"food":12,"grain":8}},"crop_growth":.6,"crop_stress":.5})
+	renderer.configure_environment({"season":"AUTUMN","day":85,"weather":"RAIN","weather_intensity":.8,"wind_speed":12.0})
+	renderer.render_world(tiles, resources, structures, entities)
 	for _frame: int in range(60):
 		await process_frame
 	var started := Time.get_ticks_usec()
@@ -71,4 +78,4 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.agent-qa/living-world-benchmark.png")
-	quit(0 if average_fps >= 55.0 else 1)
+	quit(0 if average_fps >= (30.0 if performance_mode else 55.0) else 1)

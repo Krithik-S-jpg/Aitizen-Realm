@@ -59,6 +59,8 @@ def advance_world(world, tick):
         tile = world.retrieve_tile(site.x,site.y)
         if not tile:
             continue
+        if site.structure_type.value in {'SHELTER','TENT','STORAGE','WORKBENCH'} and cal.weather.value in {'RAIN','SNOW'} and cal.weather_intensity >= .7:
+            site.condition=max(0,site.condition-3)
         if site.structure_type.value == 'FARM':
             adverse = tile.metadata.get('flooded') or float(tile.metadata.get('soil_moisture',.5)) < .15
             site.crop_stress = min(1,site.crop_stress+.15) if adverse else max(0,site.crop_stress-.03)
@@ -121,6 +123,8 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
         return False
     sites = sorted([s for s in world.structures.values() if s.completed and str(s.id) in known.structures and actor.distance_squared_to(s.x,s.y)<=144],key=lambda s:(actor.distance_squared_to(s.x,s.y),str(s.id)))
     season = cal.season.value
+    from app.application.services.diet import foods
+    edible = foods(actor)
     if not task:
         if not 8 <= cal.hour < 17:
             return False
@@ -130,6 +134,9 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
         site = None
         kind = None
         for s in sites:
+            if s.market_stall and season != 'WINTER' and actor.needs.hunger >= 15 and inv.carried < inv.capacity and not any(inv.items.get(f,0) for f in edible) and any(s.stockpile.items.get(f,0)>=1 for f in edible):
+                site,kind=s,'browse'
+                break
             if season=='SUMMER' and s.structure_type.value=='STORAGE' and not s.market_stall and inv.has({'wood':6,'fiber':4}):
                 site,kind=s,'build_market'
                 break
@@ -151,21 +158,30 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
             if s.structure_type.value=='STORAGE' and season in {'SUMMER','AUTUMN','WINTER'} and any(inv.items.get(f,0)>4 for f in ('food','fruit','bread','dried_fish','grain')):
                 site,kind=s,'market' if season=='SUMMER' and s.market_stall else 'stockpile'
                 break
+            if s.market_stall and season in {'SPRING','SUMMER','AUTUMN'} and s.stockpile.carried > 0 and actor.metadata.get('market_served_day') != cal.day and not any(e.metadata.get('seasonal_task',{}).get('kind')=='serve' and e.metadata['seasonal_task'].get('site')==str(s.id) for e in world.entities.values()):
+                site,kind=s,'serve'
+                break
         if site is None:
             return False
         task = dict(site=str(site.id),kind=kind,expires=tick+48,progress=0,last_tick=-1,season=season)
+        from app.application.services.meeting_space import destination
+        point = destination(world,actor,site)
+        if point is None:
+            return False
+        task['destination'] = point
         actor.metadata['seasonal_task'] = task
     site = world.structures.get(task['site'])
     if not site or not site.completed or tick>=task['expires'] or task['season']!=season:
         release(world,actor,tick)
         return False
     actor.metadata['last_decision_reason'] = season.title()+' work: '+task['kind']
-    if (actor.x,actor.y) != site.entrance:
+    destination = tuple(task.get('destination',site.entrance))
+    if (actor.x,actor.y) != destination:
         plan = world.movement_plans.get(str(actor.id))
         if task.get('owns_route') and plan and plan.status == MovementStatus.MOVING:
             return True
         try:
-            decisions._navigation.plan(actor.id,*site.entrance,tick)
+            decisions._navigation.plan(actor.id,*destination,tick)
             task['owns_route'] = True
             actor.metadata['state'] = 'move'
             return True
@@ -177,10 +193,12 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
     task['last_tick']=tick
     task['progress']+=1
     actor.metadata['state']='craft'
-    if task['progress']<3:
+    if task['progress'] < (8 if task['kind']=='serve' else 3):
         return True
     amount=0
     kind=task['kind']
+    if kind=='serve':
+        actor.metadata['market_served_day']=cal.day
     if kind=='tend' and site.seasonal_tended_day!=cal.day:
         site.seasonal_tended_day=cal.day
         site.crop_stress=max(0,site.crop_stress-.1)
@@ -205,6 +223,12 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
             if accepted:
                 inv.consume({item:accepted})
                 amount+=accepted
+    elif kind=='browse':
+        item=next((f for f in edible if site.stockpile.items.get(f,0)>=1),None)
+        if item:
+            amount=inv.add(item,1)
+            if amount:
+                site.stockpile.consume({item:amount})
     elif kind=='fuel' and inv.has({'wood':1}) and site.fuel<12:
         inv.consume({'wood':1})
         site.fuel+=4

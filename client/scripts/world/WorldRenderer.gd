@@ -509,6 +509,8 @@ var _weather_intensity := 0.0
 var _wind_speed := 0.0
 var _wind_direction := 0.0
 var _temperature_c := 18.0
+var _season := "SUMMER"
+var _season_progress := 0.0
 var _is_dynamic_layer := false
 var _dynamic_layer: WorldRenderer
 var _static_depth_objects: Array[Dictionary] = []
@@ -528,6 +530,7 @@ func _ready() -> void:
 	if not _is_dynamic_layer:
 		_dynamic_layer = WorldRenderer.new()
 		_dynamic_layer._is_dynamic_layer = true
+		_dynamic_layer._quality_detail_cap = _quality_detail_cap
 		_dynamic_layer.tile_width = tile_width
 		_dynamic_layer.tile_height = tile_height
 		_dynamic_layer.slab_depth = slab_depth
@@ -538,6 +541,13 @@ func _ready() -> void:
 
 
 func configure_environment(calendar: Dictionary) -> void:
+	var old_season := _season
+	var old_progress := _season_progress
+	_season = str(calendar.get("season","SUMMER")).to_upper()
+	_season_progress = fposmod(float(calendar.get("day",1))-1.0,30.0)/30.0
+	if old_season != _season or old_progress != _season_progress:
+		for node: Node2D in _depth_items.values():
+			node.queue_redraw()
 	_night_light = str(calendar.get("phase", "DAY")) in ["NIGHT", "DUSK"]
 	_weather = str(calendar.get("weather", "CLEAR")).to_upper()
 	_weather_intensity = clampf(float(calendar.get("weather_intensity", 0.0)), 0.0, 1.0)
@@ -1087,6 +1097,7 @@ func _canvas() -> Node2D:
 func _sync_depth_items(objects: Array[Dictionary]) -> void:
 	var seen := {}
 	var rank := 0
+	var ambient_budget := 48 if _quality_detail_cap > 0 else 0
 	for item: Dictionary in objects:
 		var key := str(item.kind)+":"+str(item.data.get("id", ""))+":"+str(item.data.get("x",0))+":"+str(item.data.get("y",0))
 		if item.kind == "entity":
@@ -1104,9 +1115,17 @@ func _sync_depth_items(objects: Array[Dictionary]) -> void:
 		node.item = item
 		var was_visible: bool = node.visible
 		node.visible = true
-		RenderingServer.canvas_item_set_draw_index(node.get_canvas_item(),rank)
+		if int(node.get_meta("draw_rank",-1)) != rank:
+			RenderingServer.canvas_item_set_draw_index(node.get_canvas_item(),rank)
+			node.set_meta("draw_rank",rank)
 		rank += 1
-		var animated: bool = item.kind == "resource"
+		var animated: bool = false
+		if item.kind == "resource":
+			var resource_type := str(item.data.get("type",""))
+			var falling := str(item.data.get("visual_state","")) == "fallen"
+			animated = falling or (resource_type == "tree" and ambient_budget > 0)
+			if animated and not falling:
+				ambient_budget -= 1
 		if item.kind == "structure":
 			animated = str(item.data.get("structure_type", "")).to_lower() in ["campfire", "torch", "farm", "shelter", "house", "home", "tent", "storage", "workbench"]
 		var waterfall: bool = item.kind == "terrace" and _water_profiles.has(Vector2i(item.data.x,item.data.y))
@@ -1765,6 +1784,7 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 	if kind == "storage" and bool(structure.get("market_stall",false)):
 		var snow := float(_tiles.get(_surface_coordinate,{}).get("metadata",{}).get("snow_cover",0))
 		preload("res://scripts/world/SeasonalVisuals.gd").stall(_canvas(),base,structure,_visual_seconds,_draw_detail_level,snow,_night_light)
+		_draw_wear(base,structure)
 		return
 	if kind in ["campfire", "torch"] and float(structure.get("fuel", 0.0)) <= 0.0:
 		for angle: int in range(0, 360, 45):
@@ -1773,7 +1793,7 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 		_canvas().draw_line(base + Vector2(-9, -4), base + Vector2(9, 2), Color("55483d"), 4.0)
 		_canvas().draw_line(base + Vector2(-9, 2), base + Vector2(9, -4), Color("55483d"), 4.0)
 		return
-	if _draw_buildable_sprite(base, kind):
+	if kind == "farm" or _draw_buildable_sprite(base, kind):
 		if str(structure.get("food_storage","")) == "granary":
 			for sack: int in range(3):
 				var at := base+Vector2(-23+sack*8,2)
@@ -1824,6 +1844,7 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 			_draw_fire_physics(base + Vector2(0, -13), float(structure.get("fuel", 0.0)))
 		elif kind == "farm":
 			_draw_crop_motion(base, structure)
+		_draw_wear(base,structure)
 		return
 	if kind == "torch":
 		_canvas().draw_line(base, base + Vector2(0, -31), Color("694328"), 4.0)
@@ -1896,19 +1917,43 @@ func _buildable_destination(base: Vector2, kind: String, source: Rect2) -> Rect2
 	return Rect2(base + Vector2(-width * 0.5, -height + 8.0), Vector2(width, height))
 
 
+func _draw_wear(base: Vector2, structure: Dictionary) -> void:
+	var damage := 1.0-clampf(float(structure.get("condition",100))/100.0,0,1)
+	if damage < .15:
+		return
+	var kind := str(structure.get("structure_type","")).to_lower()
+	if kind in ["shelter","storage","workbench","tent"] and not bool(structure.get("market_stall",false)):
+		var roof := _buildable_destination(base,kind,_buildable_region(kind))
+		var at := roof.position+roof.size*Vector2(.48,.38)
+		_canvas().draw_colored_polygon(PackedVector2Array([at,at+Vector2(8,-3),at+Vector2(12,4),at+Vector2(4,7)]),Color(.15,.12,.09,damage*.85))
+	for i: int in range(mini(4,int(damage*6))):
+		var at := base+Vector2(-15+i*9,-10-i%2*7)
+		_canvas().draw_polyline(PackedVector2Array([at,at+Vector2(3,-4),at+Vector2(1,-8)]),Color(.18,.14,.10,damage),1.5)
+		_canvas().draw_line(at+Vector2(-2,8),at+Vector2(5,10),Color("897052"),2)
+
 func _draw_crop_motion(base: Vector2, structure: Dictionary) -> void:
+	_canvas().draw_colored_polygon(PackedVector2Array([base+Vector2(-32,-8),base+Vector2(0,-24),base+Vector2(32,-8),base+Vector2(0,8)]),Color("70543a"))
+	for row: int in range(4):
+		var a := base+Vector2(-24+row*8,-8-row*4)
+		_canvas().draw_line(a,a+Vector2(24,12),Color("8c6d47"),2)
 	var growth := clampf(float(structure.get("crop_growth", 0.0)), 0.0, 1.0)
 	var ripe := float(structure.get("crop_food", 0.0)) > 0.0
 	var crop := str(structure.get("crop_kind", "vegetables"))
 	if ripe:
 		growth = 1.0
+	var stress := clampf(float(structure.get("crop_stress",0)),0,1)
 	if growth <= 0.0:
+		for i: int in range(6):
+			var at := base+Vector2(-18+i%3*15,-12+i/3*8)
+			_canvas().draw_line(at,at+Vector2(0,-2),Color("9c8b51"),1)
 		return
 	for index: int in range(12):
 		var stem := base + Vector2(-21 + (index % 4) * 12, -16 + (index / 4) * 6)
 		var push := _wind_vector() * _gust(stem, 2.0) * (1.0 + growth * 2.0)
 		var tip := stem + Vector2(0, -3 - growth * 10) + push
 		var tint := Color("d7b85c") if ripe and crop == "wheat" else Color("70a84c")
+		tip += Vector2(stress*3,stress*6)
+		tint = tint.lerp(Color("9e8154"),stress)
 		_canvas().draw_line(stem, tip, tint, 1.3)
 		if crop == "wheat":
 			for ear: int in range(3):
@@ -2495,13 +2540,22 @@ func _draw_resource_sprite(tile_center: Vector2, resource: Dictionary) -> bool:
 		if chop_progress >= 0.0:
 			impact_shake = sin(float(_visual_msec()) * 0.034) * 0.035
 		var sway := _wind_angle(tile_center, 1.25) + impact_shake
+		var foliage := Color.WHITE
+		var deciduous := not sprite_key.contains("conifer")
+		if deciduous:
+			foliage = Color.WHITE.lerp(Color("d5ac78"),.2+_season_progress*.8) if _season == "AUTUMN" else Color("a5b0ad") if _season == "WINTER" else Color("a5b0ad").lerp(Color("c5dfae"),.3+_season_progress*.7) if _season == "SPRING" else Color.WHITE
 		_canvas().draw_set_transform(tile_center + Vector2(0, 7), sway, Vector2.ONE)
 		_draw_weather_sprite(
 			_resource_atlas,
 			Rect2(Vector2(-width * 0.5, -height), Vector2(width, height)),
-			source
+			source, foliage
 		)
 		_canvas().draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if deciduous and _season == "AUTUMN" and _draw_detail_level > 0:
+			for leaf: int in range(2):
+				var age := fposmod(_visual_seconds*.13+tile_center.x*.019+leaf*.5,1.0)
+				var at := tile_center+Vector2(sin(age*7+leaf)*width*.22,-height*.65*(1-age))
+				_canvas().draw_line(at,at+Vector2(2,1),Color(.70,.46,.20,sin(age*PI)*.7),1.5)
 		if orchard == "blossom" and str(resource.get("visual_state", "standing")) == "standing":
 			for bloom: int in range(10):
 				var at := tile_center + Vector2(sin(bloom*2.4)*width*.23,-height*.57+cos(bloom*1.7)*height*.17)

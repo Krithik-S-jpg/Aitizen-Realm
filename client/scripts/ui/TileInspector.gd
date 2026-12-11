@@ -220,6 +220,15 @@ func display_structure_info(structure: Dictionary) -> void:
 		label_quantity.text = "Fuel: %.1f wood · %s" % [float(structure.get("fuel", 0)), "Burning" if float(structure.get("fuel", 0)) > 0 else "Unlit"]
 	elif kind == "farm":
 		label_quantity.text = "Crop growth: %.0f%%\nHarvestable food: %.1f" % [float(structure.get("crop_growth", 0)) * 100, float(structure.get("crop_food", 0))]
+		label_quantity.text += "\nCrop stress: %.0f%% · drought or flooding reduces yield.\nNeeds: tending and suitable soil moisture." % (float(structure.get("crop_stress",0))*100)
+	if bool(structure.get("market_stall",false)):
+		label_title.text = "Village market"
+		label_quantity.text += "\n" + ("Empty: residents need to deliver surplus food." if used <= 0 else "Residents can collect food here. Deliveries replenish these reserves.")
+	label_terrain.text += "\nCondition: %.0f%%" % float(structure.get("condition",100))
+	if bool(structure.get("crossing_closed",false)):
+		label_quantity.text += "\nCrossing closed after damage. Wood repairs reopen it at 70% condition."
+	elif float(structure.get("condition",100)) < 85:
+		label_quantity.text += "\nWeather-worn: residents need wood for repairs."
 	label_quantity.show()
 	panel.modulate.a = 1.0
 	panel.show()

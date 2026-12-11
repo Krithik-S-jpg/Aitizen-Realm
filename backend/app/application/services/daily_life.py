@@ -58,12 +58,18 @@ def advance(decisions, world, actor, tick, calendar, threats, active=None):
         if target is None or not target.completed or str(target.id) not in known.structures:
             return False
         task = {"kind": kind, "target": str(target.id), "token": token, "expires": tick + 12}
+        if kind == 'meal' and target.structure_type.value == 'CAMPFIRE':
+            from app.application.services.meeting_space import destination
+            point = destination(world,actor,target)
+            if point is None:
+                return False
+            task['destination'] = point
         actor.metadata["daily_appointment"] = task
     site = world.structures.get(task["target"])
     if site is None or not site.completed:
         release(world, actor)
         return False
-    destination = site.entrance
+    destination = tuple(task.get('destination',site.entrance))
     actor.metadata["daily_activity"] = "Sheltering from the storm" if task["kind"] == "shelter" else "Meeting for a meal"
     if (actor.x, actor.y) != destination:
         plan = world.movement_plans.get(str(actor.id))

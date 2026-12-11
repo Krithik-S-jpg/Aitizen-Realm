@@ -71,7 +71,7 @@ static func work(c: Node2D, kind: String, seconds: float, detail: int) -> void:
 		var head := hand+Vector2(9,-8+sin(cycle*TAU)*8)
 		c.draw_line(hand,head,Color("88633e"),2)
 		c.draw_line(head-Vector2(4,1),head+Vector2(4,-1),Color("a7ada4"),4)
-	elif kind in ["market","stockpile","fuel","preserve"]:
+	elif kind in ["market","stockpile","fuel","preserve","browse","serve"]:
 		var item := hand.lerp(Vector2(23,-13),sin(cycle*PI))
 		if kind=="fuel":
 			c.draw_line(item-Vector2(5,2),item+Vector2(5,-2),Color("9c784b"),4)
