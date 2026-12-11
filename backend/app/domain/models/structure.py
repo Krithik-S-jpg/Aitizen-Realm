@@ -52,6 +52,7 @@ class Structure(BaseModel):
     crop_stress: float = Field(default=0, ge=0, le=1)
     seasonal_tended_day: int = -1
     crossing_closed: bool = False
+    market_stall: bool = False
     watered: bool = False
     condition: float = Field(default=100.0, ge=0.0, le=100.0)
     last_upkeep_day: int = Field(default=0, ge=0)

@@ -26,8 +26,18 @@ its reserves are adequate. No new citizens are spawned by this feature.
 Nearby witnesses remember events; model prompts receive personal memories and
 seasonal priorities. The player dashboard shows the current seasonal priority;
 the existing game notification feed receives major events. History is bounded
-to 120 world events and 200 personal memories. Work reuses existing animations;
-there is no new market-stall artwork or custom seasonal animation set.
+to 120 world events and 200 personal memories.
+
+In summer, adults with six wood and four fiber can upgrade a known storage
+building into a covered market stall. The upgrade retains its inventory and
+footprint and persists in saves. Food bins reflect actual stock; an empty stall
+does not invent produce. Timber counters, striped awnings, light wind movement,
+snow caps and evening lanterns are drawn in the visible-object pass.
+
+Seasonal work pairs existing body poses with animated hoes, hammers, parcels,
+fish and fuel logs. These are tool and material animations, not newly illustrated
+full-body frame sets. Reduced detail disables extra particles and awning motion.
+Closed bridges display a crossed timber barrier.
 
 Seasonal bookkeeping runs once per observed simulation day, without a full
 terrain scan. Repaired bridges are reconciled each tick. Hosted FPS and long-run

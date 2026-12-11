@@ -130,6 +130,9 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
         site = None
         kind = None
         for s in sites:
+            if season=='SUMMER' and s.structure_type.value=='STORAGE' and not s.market_stall and inv.has({'wood':6,'fiber':4}):
+                site,kind=s,'build_market'
+                break
             if (s.crossing_closed or (season=='AUTUMN' and s.condition<85)) and inv.items.get('wood',0)>=1:
                 site,kind=s,'repair'
                 break
@@ -146,7 +149,7 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
                 site,kind = s,'preserve'
                 break
             if s.structure_type.value=='STORAGE' and season in {'SUMMER','AUTUMN','WINTER'} and any(inv.items.get(f,0)>4 for f in ('food','fruit','bread','dried_fish','grain')):
-                site,kind=s,'market' if season=='SUMMER' else 'stockpile'
+                site,kind=s,'market' if season=='SUMMER' and s.market_stall else 'stockpile'
                 break
         if site is None:
             return False
@@ -190,6 +193,10 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
     elif kind=='repair' and inv.has({'wood':1}) and site.condition<90:
         inv.consume({'wood':1})
         site.condition=min(100,site.condition+10)
+        amount=1
+    elif kind=='build_market' and not site.market_stall and inv.has({'wood':6,'fiber':4}):
+        inv.consume({'wood':6,'fiber':4})
+        site.market_stall=True
         amount=1
     elif kind in {'market','stockpile'}:
         for item in ('food','fruit','bread','dried_fish','grain'):

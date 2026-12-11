@@ -1714,7 +1714,7 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 	var funded: bool = bool(structure.get("funded", true))
 	var base := tile_center + Vector2(0, 2)
 	var kind := str(structure.get("structure_type", "shelter")).to_lower()
-	if completed and kind in ["shelter", "tent", "storage", "workbench"]:
+	if completed and kind in ["shelter", "tent", "storage", "workbench"] and not bool(structure.get("market_stall", false)):
 		var home_cell := Vector2i(int(structure.x),int(structure.y))
 		if _selected_tile == home_cell or _selected_tile == home_cell + Vector2i(1,0):
 			preload("res://scripts/world/InteriorVisuals.gd").draw(_canvas(),base,structure)
@@ -1752,12 +1752,19 @@ func _draw_structure(tile_center: Vector2, structure: Dictionary) -> void:
 					var foot := tile_center+axis*(float(post)/2-.5)+offset
 					_canvas().draw_line(foot,foot-Vector2(0,13),Color("68503a"),3)
 				_canvas().draw_line(tile_center-axis*.5+offset-Vector2(0,11),tile_center+axis*.5+offset-Vector2(0,11),Color("94724c"),3)
+		if bool(structure.get("crossing_closed",false)):
+			_canvas().draw_line(tile_center+Vector2(-12,-9),tile_center+Vector2(12,3),Color("b87850"),4)
+			_canvas().draw_line(tile_center+Vector2(-12,3),tile_center+Vector2(12,-9),Color("b87850"),4)
 		return
 	if kind == "road":
 		_draw_connected_road(tile_center, structure, completed, progress)
 		return
 	if not completed:
 		_draw_construction_site(base, structure, kind, progress, funded)
+		return
+	if kind == "storage" and bool(structure.get("market_stall",false)):
+		var snow := float(_tiles.get(_surface_coordinate,{}).get("metadata",{}).get("snow_cover",0))
+		preload("res://scripts/world/SeasonalVisuals.gd").stall(_canvas(),base,structure,_visual_seconds,_draw_detail_level,snow,_night_light)
 		return
 	if kind in ["campfire", "torch"] and float(structure.get("fuel", 0.0)) <= 0.0:
 		for angle: int in range(0, 360, 45):
@@ -2088,6 +2095,12 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 			_canvas().draw_string(ThemeDB.fallback_font, roof + Vector2(8, -80 - drift * 12), "zzz", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.8, 0.94, 1.0, 1.0 - drift * 0.5))
 		return
 	var action := str(entity.get("action", "idle")).to_lower()
+	var seasonal: Dictionary = entity.get("metadata",{}).get("seasonal_task",{})
+	var seasonal_work := str(seasonal.get("kind","")) if action == "craft" and int(seasonal.get("progress",0))>0 else ""
+	if seasonal_work in ["tend","harvest"]:
+		action = "gather"
+	elif seasonal_work in ["repair","build_market"]:
+		action = "build"
 	if action == "shared_meal":
 		var bowl := tile_center + Vector2(14, -19)
 		_canvas().draw_arc(bowl, 7, 0, PI, 12, Color("c99561"), 4)
@@ -2178,6 +2191,8 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 				pose = "turn"
 				phase = clampf(elapsed / .24 if back else 1.0 - elapsed / .24, 0, .999)
 		_draw_agent_sprite(Vector2.ZERO, pose, phase, avatar)
+	if not seasonal_work.is_empty():
+		preload("res://scripts/world/SeasonalVisuals.gd").work(_canvas(),seasonal_work,phase,_draw_detail_level)
 	if travel_mode == "swim":
 		_canvas().draw_set_transform(base, 0.0, Vector2(facing, 1))
 		_canvas().draw_arc(Vector2(0, -5), 24 + sin(phase * 5) * 3, 0, PI, 20, Color("a8dfe6"), 2)

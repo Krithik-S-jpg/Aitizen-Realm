@@ -24,6 +24,7 @@ def calendar(season='SUMMER',day=1):
 def test_season_work_saved_mid_task_and_material_accounting(season,kind,inventory,action):
     w,a,_,d,s,inv=setup('drying')
     s.structure_type=kind
+    s.market_stall=action=='market'
     s.fuel=0
     s.inventions={'drying':{}}
     s.crop_food=6 if action=='harvest' else 0
@@ -132,3 +133,26 @@ def test_work_waits_for_daylight_and_does_not_seed_autumn_roots_in_spring():
     cal.hour=12; s.crop_kind='roots'
     assert not seasons.advance(d,w,a,2,cal,[])
     assert not s.planted
+
+
+def test_market_upgrade_costs_materials_once_and_survives_save():
+    w,a,b,d,s,inv=setup('drying'); s.structure_type=StructureType.STORAGE
+    inv.items={'wood':6,'fiber':4}
+    cal=calendar()
+    for tick in (1,2,3,3): seasons.advance(d,w,a,tick,cal,[])
+    assert s.market_stall and not inv.items
+    restored=World.model_validate_json(w.model_dump_json())
+    assert restored.structures[str(s.id)].market_stall
+    assert len([e for e in w.seasonal_events if e['kind']=='build_market'])==1
+
+
+def test_market_upgrade_rechecks_materials_at_completion():
+    w,a,b,d,s,inv=setup('drying'); s.structure_type=StructureType.STORAGE
+    inv.items={'wood':6,'fiber':4}
+    cal=calendar()
+    seasons.advance(d,w,a,1,cal,[])
+    inv.consume({'fiber':1})
+    for tick in (2,3): seasons.advance(d,w,a,tick,cal,[])
+    assert not s.market_stall
+    assert inv.items=={'wood':6,'fiber':3}
+    assert not any(e['kind']=='build_market' for e in w.seasonal_events)
