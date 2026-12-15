@@ -85,13 +85,23 @@ def advance(world, tick, calendar):
             source = min((t for t in water if t and t.terrain.value == "WATER"), key=lambda t: animal.distance_squared_to(t.x, t.y), default=None)
             if source:
                 target, drink, food = (source.x, source.y), True, None
+        if not food and not drink and calendar.season in {Season.AUTUMN,Season.WINTER} and animal.metadata["life_stage"]=="adult":
+            # Nonbreeding birds fly toward lower, warmer roosts, retaining the
+            # original nesting site for spring.
+            if animal.metadata.get("roost_day") != day:
+                destination = min(trees, key=lambda r: (abs(r.y-world.height//2)+
+                    12*world.retrieve_tile(r.x,r.y).metadata.get("elevation",.3),
+                    animal.distance_squared_to(r.x,r.y)), default=tree)
+                animal.metadata.update(roost_day=day, winter_roost=[destination.x,destination.y])
+            target = tuple(animal.metadata["winter_roost"])
         if (animal.x, animal.y) != target:
             # Flight ignores ground obstructions but never teleports to the target.
             if animal.x != target[0]:
                 animal.x += (target[0] > animal.x) - (target[0] < animal.x)
             else:
                 animal.y += (target[1] > animal.y) - (target[1] < animal.y)
-            animal.metadata.update(state="fly", altitude=35, behavior_reason="Flying to food or a nesting tree.")
+            migrating = not food and not drink and target != (home["x"],home["y"])
+            animal.metadata.update(state="fly", altitude=35, behavior_reason="Migrating to a winter roost." if migrating else "Flying to food or a nesting tree.")
             continue
         animal.metadata.update(state="perch" if resting else "nesting", altitude=25 if target == (home["x"], home["y"]) else 0)
         if resting:
@@ -106,7 +116,7 @@ def advance(world, tick, calendar):
                 food.quantity -= .5
             animal.needs.hunger = max(0, animal.needs.hunger - 20)
             animal.metadata.update(state="feed", altitude=0, last_fed_day=day)
-        elif not resting:
+        elif not resting and target == (home["x"],home["y"]):
             home["progress"] = min(4, home.get("progress", 0) + 1)
             home["status"] = "occupied" if home["progress"] == 4 else "building"
             if animal.metadata["life_stage"] == "adult" and home.get("last_brood_day") != day and animal.metadata.get("last_fed_day", -10) >= day - 1:

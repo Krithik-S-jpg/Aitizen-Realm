@@ -70,6 +70,10 @@ func _ready() -> void:
 	var rain := WeatherOverlay.new()
 	rain.renderer = renderer
 	renderer.add_child(rain)
+	var disturbances := []
+	for n in range(60):
+		disturbances.append([12+n%15,12+int(n/15)*3,["wildfire","tracks","ash","falls","moss","rubble"][n%6]])
+	renderer.update_planet(disturbances)
 	rain.visible = environment == "surface"
 	rain.set_visual_quality(quality)
 	rain.configure(precipitation,0.6,10,60,Vector2(0,500),24,64,32)

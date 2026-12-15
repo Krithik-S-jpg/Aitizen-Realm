@@ -11,6 +11,30 @@ def climate(world, tile):
     return {"region": region, "temperature_offset_c": round(cooling*(.7 if nearby_water else 1), 2), "water_access": nearby_water}
 
 
+def habitat(tile, temperature, moisture, snow):
+    terrain = tile.terrain.value
+    if terrain == "VOLCANIC":
+        return "volcanic"
+    if snow>.65 or temperature < -6:
+        return "snowland"
+    if moisture<.16 and temperature>20:
+        return "desert"
+    if moisture>.86 and tile.metadata.get("elevation",.3)<.5:
+        return "wetland"
+    if temperature>=25 and moisture>.65:
+        return "tropical"
+    return "forest" if terrain=="FOREST" or moisture>.62 else "grassland"
+
+
+def adapt(tile, tick, temperature, moisture, snow):
+    data = tile.metadata
+    target = habitat(tile, temperature, moisture, snow)
+    if data.get("habitat_candidate") != target:
+        data.update(habitat_candidate=target,habitat_since=tick)
+    if "biome" not in data or tick-data["habitat_since"]>=get_calendar_control().ticks_per_day*2:
+        data["biome"] = target
+
+
 def advance(world, tick, calendar):
     state = world.ecology.setdefault("regional_environment", {"cursor": 0, "last_tick": -1, "warnings": {}})
     if tick <= state["last_tick"] or tick % 12:
@@ -52,6 +76,10 @@ def advance(world, tick, calendar):
                              snow_warning="deep_snow" if snow > .6 else "normal")
         if tick-tile.metadata.get("last_traffic_tick", tick) >= get_calendar_control().ticks_per_day:
             tile.metadata["foot_traffic"] = max(0, int(tile.metadata.get("foot_traffic", 0))-1)
+        if getattr(calendar,"phase",None) == "DAWN" and moisture>.72 and profile["water_access"] and (tile.x+tile.y)%9==0:
+            from .living_planet import mark
+            mark(world.ecology.setdefault("planet",{}),"fog",tile.x,tile.y,tick+48)
+        adapt(tile,tick,temperature,moisture,snow)
         dry += moisture < .18
         wet += moisture > .9
     warning = "drought_watch" if land and dry/land > .4 else "saturated_soil" if land and wet/land > .4 else "normal"
@@ -62,4 +90,6 @@ def growth_factor(tile):
     if tile is None or "soil_moisture" not in tile.metadata:
         return 1.0
     moisture = float(tile.metadata["soil_moisture"])
-    return max(.05, min(1.2, moisture*2)) * (1-float(tile.metadata.get("snow_cover", 0))*.9)
+    recovery = .4 if tile.metadata.get("scar_until",0)>tile.metadata.get("soil_tick",0) else 1
+    recovery *= {"volcanic":.25,"tropical":1.15,"desert":.55,"snowland":.45}.get(tile.metadata.get("biome"),1)
+    return recovery * max(.05, min(1.2, moisture*2)) * (1-float(tile.metadata.get("snow_cover", 0))*.9)

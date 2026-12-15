@@ -262,6 +262,13 @@ def get_live_resources(
     ]
 
 
+@router.get("/observatory")
+def observatory(world_service: WorldService = Depends(get_world_service)):
+    from app.application.services.observatory import timings
+    world = world_service.get_world()
+    return {"mean_ms":timings(), "frames":world.ecology.get("census",[]) if world else []}
+
+
 @router.get("/live", response_model=dict[str, Any])
 def get_live_scene(
     world_service: WorldService = Depends(get_world_service),
@@ -269,14 +276,19 @@ def get_live_scene(
     """Refreshes changing scene objects without retransmitting terrain tiles."""
     world = world_service.get_world()
     from app.infrastructure.api.dependencies import get_engine_service
+    from app.application.services.living_planet import scene
     tick = get_engine_service().get_current_tick().value
     return {
+        "planet": scene(world) if world else [],
+        "mine_updates": [[c["x"],c["y"],d["surveyed"],
+            [[k,f["remaining"]] for k,f in d["features"].items() if f["kind"]=="ore"]]
+            for c in world.caves.values() if (d:=c.get("deep")) and len(d["surveyed"])>1] if world else [],
         "resources": get_live_resources(world_service),
         "weather_alerts": (world.ecology.get("weather_physics",{}).get("alerts",[]) +
             [{"id": f"season:{e['tick']}:{i}", "tick":e['tick'], "title":e['kind'].replace('_',' ').title(),
               "summary":e['text'], "event_type":"season", "severity":"warning" if e['kind'] in {'food_shortage','crossing_closed','crop_loss'} else "info",
               "x":e['x'], "y":e['y']} for i,e in enumerate(world.seasonal_events[-8:])
-             if e['kind'] in {'season','food_shortage','food_recovery','crossing_closed','crossing_reopened','new_resident'} and tick-e['tick']<=48]) if world else [],
+             if e['kind'] in {'wildfire','quake','eruption','landslide','channel','storm','drought','season','food_shortage','food_recovery','crossing_closed','crossing_reopened','new_resident'} and tick-e['tick']<=48]) if world else [],
         "weather_patches": [p for p in world.weather_patches if p["expires"] > tick] if world is not None else [],
         "surface_conditions": [[t.x, t.y, round(float(t.metadata.get("snow_cover",0)),2),
                                 round(float(t.metadata.get("surface_wetness",0)),2)]

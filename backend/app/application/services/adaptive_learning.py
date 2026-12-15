@@ -54,6 +54,7 @@ def update_ambition(world, entity, tick):
     if not ambition:
         # Stable identity-based preference, not a fixed profession.
         kind = ("explore", "build", "gather")[entity.id.int % 3]
+        kind = entity.metadata.pop("next_ambition", kind)
         ambition = {"kind": kind, "title": {"explore": "Map 40 new tiles", "build": "Improve my building skill", "gather": "Become a skilled forager"}[kind],
                     "started_tick": tick, "baseline": len(knowledge.tiles) if kind == "explore" else entity.skills.get("building" if kind == "build" else "foraging", 0),
                     "target": 40 if kind == "explore" else 10, "progress": 0, "status": "active"}

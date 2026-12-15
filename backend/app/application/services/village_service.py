@@ -41,9 +41,15 @@ def advance_village(world, tick):
                  (s.x-group.home_x)**2 + (s.y-group.home_y)**2 <= 144 and
                  min(world.groups.values(), key=lambda g: ((s.x-g.home_x)**2+(s.y-g.home_y)**2, str(g.id))).id == group.id]
         group.reserve_target = len(members) * (8 if calendar.season.value in {"AUTUMN", "WINTER"} else 4)
+        village = world.legacies.get("villages", {}).get(str(group.id), {})
+        if village.get("tradition") == "Harvest reserve":
+            group.reserve_target += len(members)
         edible = sum(inv.items.get(food, 0) for inv in
                      [world.inventories[str(e.id)] for e in members] + [s.stockpile for s in sites]
                      for food in FOOD if food != "raw_fish")
+        if village:
+            village["food"] = round(edible, 1)
+            village["target"] = group.reserve_target
         for citizen in members:
             citizen.metadata["village_food_shortage"] = edible < group.reserve_target
         if group.last_village_day >= calendar.day:

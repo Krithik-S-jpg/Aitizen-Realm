@@ -84,6 +84,8 @@ class MarineService:
                     if near_shore
                     else "shark"
                     if depth == 12 and species_roll < 0.04
+                    else "turtle"
+                    if .08 <= species_roll < .14
                     else "jellyfish"
                     if species_roll < 0.24
                     else "reef_fish"
@@ -137,6 +139,8 @@ class MarineService:
         animals = [
             e for e in world.entities.values() if e.active and e.metadata.get("marine")
         ]
+        from .observatory import Neighborhood
+        divers = Neighborhood(e for e in world.entities.values() if e.kind==EntityKind.AGENT and e.metadata.get("underwater"))
         # Bounded population and local neighbor tests; no rendering-frame AI work.
         for entity in animals:
             if not entity.active:
@@ -159,14 +163,7 @@ class MarineService:
                 if species != "shark"
                 else []
             )
-            threats += [
-                e
-                for e in world.entities.values()
-                if e.active
-                and e.kind == EntityKind.AGENT
-                and e.metadata.get("underwater")
-                and entity.distance_squared_to(e.x, e.y) <= 9
-            ]
+            threats.extend(divers.around(entity,3))
             prey = [e for e in neighbors if e.metadata["species"] == "reef_fish"]
             target = None
             food_position = None

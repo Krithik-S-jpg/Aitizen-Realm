@@ -4,7 +4,9 @@
 def discuss(service, world, speaker, listener, tick):
     knowledge = world.entity_knowledge[str(speaker.id)]
     other = world.entity_knowledge[str(listener.id)]
-    topics = []
+    from .legacies import news, hear
+    report = news(world, speaker, listener)
+    topics = [report] if report else []
     for cave_id, route in speaker.metadata.get("cave_maps", {}).items():
         if cave_id not in listener.metadata.get("reported_cave_routes", {}):
             caution = speaker.metadata.get("cave_warning", {}).get("message", "I marked the route back to the entrance.")
@@ -47,6 +49,8 @@ def discuss(service, world, speaker, listener, tick):
         return
     service.send(speaker.id, listener.id, text[:240], tick, shared)
     service.send(listener.id, speaker.id, answer[:240], tick)
+    if report and key == report[0]:
+        hear(world, speaker, listener, key)
     recent[stamp] = tick
     if len(recent) > 80:
         del recent[min(recent, key=recent.get)]

@@ -10,6 +10,15 @@ from app.application.services.memory_service import MemoryService
 from app.application.services.marine_service import MarineService
 
 
+def can_descend(world, entity, cave):
+    known = entity.metadata.get("explored_caves", [])
+    pack = world.inventories.get(str(entity.id))
+    return bool(cave.get("deep") and cave["id"] in known and cave["deep"]["id"] not in known
+                and pack and pack.has({"stone_pickaxe":1,"lamp":1,"rope":1})
+                and pack.capacity-pack.carried>=1 and entity.needs.energy>=75
+                and any(pack.items.get(food,0)>=1 for food in ("food","fruit","bread","cooked_meat","cooked_fish")))
+
+
 class CaveService:
     """Own interior positions independently of the surface coordinate grid."""
 
@@ -113,8 +122,17 @@ class CaveService:
         CaveService._features(cave, seed)
 
     @staticmethod
-    def _features(cave, seed):
-        if cave.get("features_version") == 1:
+    def _features(cave, seed, upper=True):
+        if upper and "deep" not in cave and "id" in cave:
+            direction = 1 if (seed+cave["x"])%2 else -1
+            floor = [[direction*x,y] for x in range(8) for y in range(-2,3)
+                     if abs(y)<=1 or x in (3,4,6)]
+            deep = dict(id=cave["id"]+":deep", x=cave["x"],y=cave["y"],floor=floor,
+                        features={f"{direction*4},0":dict(kind="ore",remaining=8)})
+            cave["deep"] = deep
+            deep["features_version"] = 0
+            CaveService._features(deep,seed+431,False)
+        if cave.get("features_version", 0) >= 2:
             return
         features = cave.setdefault("features", {})
         for x, y in cave["floor"]:
@@ -125,7 +143,21 @@ class CaveService:
             if kind:
                 features.setdefault(f"{x},{y}", {"kind": kind, "remaining": 6 if kind == "ore" else 0})
         cave.setdefault("surveyed", [[0, 0]])
-        cave["features_version"] = 1
+        # Extend old deposits only through reachable, unoccupied floor.
+        # Existing quantities (including exhausted nodes) remain authoritative.
+        floor = {tuple(p) for p in cave["floor"]}
+        roots = sorted(key for key, f in features.items() if f["kind"] == "ore" and f.get("remaining",0)>0)
+        for root in roots:
+            x,y = map(int,root.split(","))
+            features[root]["vein"] = root
+            for step in range(3):
+                choices = [(a,b) for a,b in ((x+1,y),(x-1,y),(x,y+1),(x,y-1))
+                           if (a,b) in floor and abs(a)+abs(b)>=3 and f"{a},{b}" not in features]
+                if not choices:
+                    break
+                x,y = choices[(seed+step+x*13+y*7)%len(choices)]
+                features[f"{x},{y}"] = dict(kind="ore", vein=root, remaining=3-step)
+        cave["features_version"] = 2
 
     def _survey(self, world, entity, cave, tick):
         position = entity.metadata["cave_position"]
@@ -154,7 +186,7 @@ class CaveService:
                 f"Found {feature['kind']} in a cave at passage ({key}); the entrance route is recorded.",
                 .85, discoveries[event_key])
         inventory = world.inventories.get(str(entity.id))
-        if feature["kind"] == "ore" and inventory and inventory.items.get("stone_pickaxe", 0) >= 1:
+        if feature["kind"] == "ore" and feature["remaining"] > 0 and inventory and inventory.items.get("stone_pickaxe", 0) >= 1:
             accepted = inventory.add("ore", min(1, feature["remaining"]))
             feature["remaining"] -= accepted
         if feature["kind"] == "unstable":
@@ -187,6 +219,10 @@ class CaveService:
         if not caves:
             raise ValueError("Walk to a cave entrance first.")
         cave = caves[0]
+        entrance_id = cave["id"]
+        deep = can_descend(world,entity,cave)
+        if deep:
+            cave = cave["deep"]
         floor = {tuple(p) for p in cave["floor"]}
         parents = {(0, 0): None}
         queue = deque([(0, 0)])
@@ -200,6 +236,10 @@ class CaveService:
         seen = {tuple(p) for p in entity.metadata.get("cave_maps", {}).get(cave["id"], [])}
         unseen = [p for p in parents if p not in seen and p != (0, 0)]
         goal = unseen[0] if seen and unseen else next(reversed(parents))
+        if deep:
+            deposits = [p for p in parents if cave["features"].get(f"{p[0]},{p[1]}",{}).get("remaining",0)>0]
+            if deposits:
+                goal = deposits[0]
         route = [goal]
         while parents[route[-1]] is not None:
             route.append(parents[route[-1]])
@@ -219,7 +259,7 @@ class CaveService:
         entity.x, entity.y = cave["x"], cave["y"]
         entity.metadata.update(
             in_cave=True,
-            cave_id=cave["id"],
+            cave_id=entrance_id, cave_depth=2 if deep else 1,
             cave_position=[0, 0],
             cave_route=route,
             cave_step=1,
@@ -250,6 +290,8 @@ class CaveService:
                 continue
             data["cave_tick"] = tick
             if data.get("in_cave"):
+                if data.get("cave_depth")==2:
+                    cave = cave["deep"]
                 route = data["cave_route"]
                 step = data["cave_step"]
                 if step < len(route):
@@ -264,7 +306,7 @@ class CaveService:
                         route = data["cave_route"]
                 if data["cave_step"] >= len(route):
                     data.update(
-                        in_cave=False, state="idle", expedition_cooldown=tick + 48
+                        in_cave=False, cave_depth=0, state="idle", expedition_cooldown=tick + 48
                     )
                     known = data.setdefault("explored_caves", [])
                     if cave["id"] not in known:

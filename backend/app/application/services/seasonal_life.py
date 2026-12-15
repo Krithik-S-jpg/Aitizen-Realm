@@ -16,6 +16,8 @@ PRIORITIES = {
 
 def record(world, tick, kind, text, x, y, group=None):
     event = dict(tick=tick, kind=kind, text=text, x=x, y=y)
+    from .legacies import witness
+    witness(world, event, group)
     world.seasonal_events.append(event)
     del world.seasonal_events[:-120]
     if group:
@@ -101,6 +103,8 @@ def advance_world(world, tick):
                 group.member_ids.append(actor.id)
                 record(world,tick,'new_resident',actor.name+' settled here after spending several days nearby.',actor.x,actor.y,group)
 
+    from .legacies import dawn
+    dawn(world, tick, cal.day)
 
 def release(world, actor, tick):
     task = actor.metadata.pop('seasonal_task',None)
@@ -125,6 +129,8 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
     season = cal.season.value
     from app.application.services.diet import foods
     edible = foods(actor)
+    village = world.legacies.get("villages", {}).get(str(actor.group_id), {})
+    reserve = village.get("tradition") == "Harvest reserve"
     if not task:
         if not 8 <= cal.hour < 17:
             return False
@@ -155,7 +161,7 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
             if season == 'AUTUMN' and 'drying' in s.inventions and inv.items.get('raw_fish',0)>=1:
                 site,kind = s,'preserve'
                 break
-            if s.structure_type.value=='STORAGE' and season in {'SUMMER','AUTUMN','WINTER'} and any(inv.items.get(f,0)>4 for f in ('food','fruit','bread','dried_fish','grain')):
+            if s.structure_type.value=='STORAGE' and (reserve or season in {'SUMMER','AUTUMN','WINTER'}) and any(inv.items.get(f,0)>4 for f in ('food','fruit','bread','dried_fish','grain')):
                 site,kind=s,'market' if season=='SUMMER' and s.market_stall else 'stockpile'
                 break
             if s.market_stall and season in {'SPRING','SUMMER','AUTUMN'} and s.stockpile.carried > 0 and actor.metadata.get('market_served_day') != cal.day and not any(e.metadata.get('seasonal_task',{}).get('kind')=='serve' and e.metadata['seasonal_task'].get('site')==str(s.id) for e in world.entities.values()):
@@ -237,6 +243,8 @@ def advance(decisions, world, actor, tick, cal, threats, active=None):
         inv.consume({'raw_fish':1})
         amount=inv.add('dried_fish',1)
     if amount:
+        from .legacies import contribution
+        contribution(world, actor, site, kind, amount)
         record(world,tick,kind,f'{actor.name}: {kind} completed at the {site.structure_type.value.lower()} ({amount:g}).',site.x,site.y)
     release(world,actor,tick)
     return True

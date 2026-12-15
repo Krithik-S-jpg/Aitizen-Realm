@@ -75,7 +75,7 @@ func _ready() -> void:
 	depth_controls.position = Vector2(244, 88)
 	depth_controls.add_theme_constant_override("separation", 6)
 	var depth_group := ButtonGroup.new()
-	for caption: String in ["↑ Surface", "↓ Underwater", "◇ Caves"]:
+	for caption: String in ["↑ Surface", "↓ Underwater", "◇ Caves", "Deep"]:
 		var button := Button.new()
 		button.text = caption
 		button.custom_minimum_size = Vector2(102, 32)
@@ -86,8 +86,9 @@ func _ready() -> void:
 		button.tooltip_text = "Observation layer only; does not move citizens"
 		button.pressed.connect(func() -> void:
 			world_scene.renderer.set_underwater_view(below)
-			world_scene.renderer.set_cave_view(caption.contains("Caves"))
-			if caption.contains("Caves"):
+			var underground := caption.contains("Caves") or caption == "Deep"
+			world_scene.renderer.set_cave_view(underground, caption == "Deep")
+			if underground:
 				for coordinate: Vector2i in world_scene.renderer._tiles:
 					if not world_scene.renderer._tiles[coordinate].get("metadata", {}).get("cave", {}).is_empty():
 						_focus_camera_at(coordinate)
@@ -112,6 +113,8 @@ func _ready() -> void:
 	api_client.chunk_data_received.connect(loader.merge_chunk_data)
 	api_client.resources_data_received.connect(_on_live_resources_received)
 	api_client.structures_data_received.connect(_on_live_structures_received)
+	api_client.mines_received.connect(func(rows: Array) -> void: world_scene.renderer.update_mines(rows))
+	api_client.planet_received.connect(func(rows: Array) -> void: world_scene.renderer.update_planet(rows))
 	api_client.floods_received.connect(func(tiles: Array) -> void: world_scene.renderer.update_floods(tiles))
 	api_client.surface_conditions_received.connect(func(tiles: Array) -> void: world_scene.renderer.update_surface_conditions(tiles))
 	api_client.weather_alerts_received.connect(func(events: Array) -> void: event_overlay.display_events(events))
@@ -502,7 +505,8 @@ func _apply_calendar(calendar: Dictionary) -> void:
 	var phase := str(calendar.get("phase", "DAY"))
 	if phase != _last_light_phase:
 		_last_light_phase = phase
-		var tint: Color = {"NIGHT": Color(0.04, 0.08, 0.22, 0.42), "DAWN": Color(1.0, 0.61, 0.32, 0.12), "DUSK": Color(0.52, 0.23, 0.18, 0.20)}.get(phase, Color(0, 0, 0, 0))
+		var moon := .5 - .5*cos(TAU*float(calendar.get("day",1))/28.0)
+		var tint: Color = {"NIGHT": Color(0.04, 0.08, 0.22, 0.47-moon*.13), "DAWN": Color(1.0, 0.61, 0.32, 0.12), "DUSK": Color(0.52, 0.23, 0.18, 0.20)}.get(phase, Color(0, 0, 0, 0))
 		if _light_tween != null and _light_tween.is_valid():
 			_light_tween.kill()
 		_light_tween = create_tween()

@@ -58,15 +58,96 @@ var _surface_signature := 0
 var _surface_coordinate := Vector2i.ZERO
 var _snow_masks: Dictionary = {}
 
+var _planet_rows: Array = []
+var _planet_animated := false
+
+func update_planet(rows: Array) -> void:
+	if not _is_dynamic_layer and _dynamic_layer != null:
+		_dynamic_layer.update_planet(rows)
+	elif _planet_rows != rows:
+		_planet_rows = rows
+		_planet_animated = rows.any(func(row: Array) -> bool: return row[2] in ["wildfire","eruption","falls","fog","channel","quake","landslide"])
+		queue_redraw()
+
+func _draw_planet() -> void:
+	var budget := 12 if _under_pressure or _draw_detail_level == 0 else 64
+	for row: Array in _planet_rows:
+		var pos := map_to_local(Vector2i(int(row[0]),int(row[1])))
+		if not _is_on_screen(pos, 96.0):
+			continue
+		var kind := str(row[2])
+		var phase := _visual_seconds + pos.x * .03
+		match kind:
+			"wildfire","eruption":
+				_draw_fire_physics(pos,32.0)
+				if _draw_detail_level > 0:
+					_draw_fire_physics(pos+Vector2(9,-3),22.0)
+				for i in range(2 if _draw_detail_level == 0 else 4):
+					var age := fposmod(phase*.5+i*.25,1.0)
+					_canvas().draw_circle(pos+Vector2(age*_wind_speed,-19-age*52),4+age*9,Color(.19,.16,.14,.44*(1-age)),true,-1,false)
+				if kind == "eruption":
+					for i in range(5):
+						var u := fposmod(phase*.8+i*.21,1.0)
+						var ember := pos+Vector2((i-2)*20*u, -165*u*(1-u))
+						_canvas().draw_line(ember,ember+Vector2(1,4),Color("ff973d"),2.5)
+			"quake","landslide":
+				for i in range(5):
+					var u := fposmod(phase*1.3+i*.22,1.0)
+					var rock := pos+Vector2(i*7-14,u*26-12-absf(sin(u*TAU))*6)
+					_canvas().draw_circle(rock,2+i%3,Color("695745"))
+					_canvas().draw_circle(rock+Vector2(0,-4),3+u*6,Color(.8,.7,.55,.35*(1-u)))
+				if kind == "quake":
+					_canvas().draw_polyline(PackedVector2Array([pos+Vector2(-24,4),pos+Vector2(-4,-5),pos+Vector2(3,3),pos+Vector2(23,-5)]),Color("40362d"),2)
+			"lightning":
+				if not preload("res://scripts/ui/AtlasTheme.gd").reduced_motion:
+					var bolt := PackedVector2Array([pos+Vector2(-16,-180),pos+Vector2(8,-98),pos+Vector2(-10,-101),pos])
+					_canvas().draw_polyline(bolt,Color(.65,.78,1,.24),8)
+					_canvas().draw_polyline(bolt,Color(.94,.96,1,.95),2)
+			"forest","grassland","wetland","snowland","desert","tropical","volcanic":
+				var hue := Color(str({"forest":"456039","grassland":"92ae53","wetland":"577f68","snowland":"deebf4","desert":"dcac61","tropical":"337841","volcanic":"723c32"}[kind]))
+				for i in range(4):
+					var p := pos+Vector2(i*5-8,sin(i)*4)
+					_canvas().draw_line(p,p+Vector2(i-2,-4-i),hue,2)
+			"tracks":
+				for i in range(4):
+					_canvas().draw_circle(pos+Vector2(i*4-7,i%2*4-2),1.55,Color(.25,.22,.17,.52))
+			"fog":
+				_canvas().draw_set_transform(pos+Vector2(18*sin(phase*.35),0),0,Vector2(3,.55))
+				_canvas().draw_circle(Vector2.ZERO,31,Color(.82,.91,.94,.12))
+				_canvas().draw_set_transform(Vector2.ZERO)
+			"falls":
+				for i in range(6):
+					var stream := pos+Vector2(i*3-8,fposmod(phase*42+i,9.0))
+					_canvas().draw_line(stream,stream+Vector2(0,14),Color(.68,.92,1,.76),2)
+					_canvas().draw_circle(stream+Vector2(0,16),2,Color(.89,.98,1,.55))
+			"channel","silt":
+				var color := Color(.17,.52,.63,.75) if kind=="channel" else Color(.65,.54,.35,.65)
+				_canvas().draw_colored_polygon(_diamond_at(pos),color)
+				if kind=="channel":
+					var p := pos+Vector2(sin(phase)*8,2)
+					_canvas().draw_line(p,p+Vector2(8,-3),Color(.8,.93,1,.65),1.4)
+			_:
+				var shade := Color("648449") if kind=="moss" else Color("55463b") if kind=="mulch" else Color("393432") if kind=="ash" else Color("817164")
+				for i in range(3 if _draw_detail_level == 0 else 7):
+					var p := pos+Vector2(sin(pos.y+i*4)*16,cos(i*2)*6)
+					_canvas().draw_circle(p,2+i%4,Color(shade,.72))
+					_canvas().draw_line(p-Vector2(2,2),p+Vector2(1,-3),Color(shade.lightened(.28),.6),1.5)
+		budget-=1
+		if budget<=0:
+			break
+
 func update_surface_conditions(rows: Array) -> void:
 	var signature := hash(rows)
 	if signature == _surface_signature:
 		return
 	_surface_signature = signature
-	_surface_conditions.clear()
+	var previous_conditions := _surface_conditions
+	_surface_conditions = {}
 	for row: Array in rows:
 		if row.size() == 4:
-			_surface_conditions[Vector2i(int(row[0]),int(row[1]))] = Vector2(float(row[2]),float(row[3]))
+			_surface_conditions[Vector2i(int(row[0]),int(row[1]))] = Vector2(float(row[2]),float(row[3])).snappedf(.05 if _quality_detail_cap == 0 else .01)
+	if previous_conditions == _surface_conditions:
+		return
 	if not _is_dynamic_layer:
 		_terrain_mesh_dirty = true
 		_rebuild_terrain_mesh()
@@ -101,6 +182,7 @@ var _speech_cues: Dictionary = {}
 var _cargo_cues: Dictionary = {}
 var _door_cues: Dictionary = {}
 var _indoor_states: Dictionary = {}
+var _sun_offset := 5.0
 var _night_light := false
 var _occupied_homes: Dictionary = {}
 var _crowd_offsets: Dictionary = {}
@@ -193,7 +275,25 @@ func _flush_water_waves() -> void:
 		_canvas().draw_multiline(PackedVector2Array(_wave_batches[bucket]),Color(.77,.94,1,alpha*.35),1.1,true)
 
 
-func set_cave_view(enabled: bool) -> void:
+var deep_view := false
+
+func update_mines(rows: Array) -> void:
+	for row: Array in rows:
+		var at := Vector2i(int(row[0]),int(row[1]))
+		var mine: Dictionary = _tiles.get(at,{}).get("metadata",{}).get("cave",{}).get("deep",{})
+		if mine.is_empty():
+			continue
+		var changed: bool = mine.get("surveyed",[]) != row[2]
+		mine.surveyed = row[2]
+		for ore: Array in row[3]:
+			if mine.features.has(ore[0]) and mine.features[ore[0]].remaining != ore[1]:
+				mine.features[ore[0]].remaining = ore[1]
+				changed = true
+		if changed and deep_view:
+			queue_redraw()
+
+func set_cave_view(enabled: bool, deep := false) -> void:
+	deep_view = enabled and deep
 	cave_view = enabled
 	if enabled:
 		underwater_view = false
@@ -202,7 +302,7 @@ func set_cave_view(enabled: bool) -> void:
 	if _terrain_mesh != null:
 		_terrain_mesh.visible = not (enabled or underwater_view)
 	if _dynamic_layer != null:
-		_dynamic_layer.set_cave_view(enabled)
+		_dynamic_layer.set_cave_view(enabled,deep_view)
 	queue_redraw()
 
 var _interior_ground: Dictionary = {}
@@ -249,6 +349,8 @@ func _draw_caves() -> void:
 		_canvas().draw_rect(Rect2(-1000000, -1000000, 2000000, 2000000), Color("17171c"))
 		for coordinate: Vector2i in _ordered_coordinates:
 			var cave: Dictionary = _tiles[coordinate].get("metadata", {}).get("cave", {})
+			if deep_view:
+				cave = cave.get("deep",{})
 			if cave.is_empty():
 				continue
 			var props: Array = []
@@ -263,7 +365,7 @@ func _draw_caves() -> void:
 				# The observer sees the chamber shape; citizen discoveries stay private
 				# until surveyed. A new cave must not appear as one isolated exit tile.
 				var explored := surveyed.has(local_cell)
-				var visibility := 1.0 if explored else .58
+				var visibility := (.82 if explored else .46) if deep_view else (1.0 if explored else .58)
 				var tile := coordinate + Vector2i(int(cell[0]), int(cell[1]))
 				var point := map_to_local(tile)
 				if not _is_on_screen(point, 150):
@@ -293,6 +395,12 @@ func _draw_caves() -> void:
 				var feature: Dictionary = cave.get("features", {}).get("%d,%d" % [local_cell.x, local_cell.y], {})
 				var feature_kind := str(feature.get("kind", ""))
 				if feature_kind == "ore" and float(feature.get("remaining", 0)) > 0:
+					if feature.has("vein"):
+						for offset: Vector2i in [Vector2i.RIGHT,Vector2i.DOWN]:
+							var next_cell := local_cell + offset
+							var other: Dictionary = cave.features.get("%d,%d" % [next_cell.x,next_cell.y],{})
+							if surveyed.has(next_cell) and other.get("vein","") == feature.vein and float(other.get("remaining",0)) > 0:
+								_canvas().draw_line(point,point+map_to_local(offset),Color("c79b61"),2.5)
 					props.append(["vein", point, 32])
 				elif feature_kind in ["pool", "inscription"]:
 					props.append([feature_kind, point, 28 if feature_kind == "pool" else 38])
@@ -310,6 +418,8 @@ func _draw_caves() -> void:
 		for entity: Dictionary in _ordered_entities:
 			var meta: Dictionary = entity.get("metadata", {})
 			if not meta.get("in_cave", false) and not meta.get("cave_animal", false):
+				continue
+			if (int(meta.get("cave_depth",1)) == 2) != deep_view:
 				continue
 			var cell: Array = meta.get("cave_position", [0, 0])
 			var target := Vector2(float(entity.x) + float(cell[0]), float(entity.y) + float(cell[1]))
@@ -424,6 +534,15 @@ func _draw_underwater() -> void:
 			if species == "crab" and float(_entity_motion_amounts.get(key, 0)) < 0.01:
 				frame = 0
 			_canvas().draw_set_transform(center + Vector2(0, -5 if species == "crab" else -25), 0, Vector2(float(_entity_facing.get(key, 1)), 1))
+			if species == "turtle":
+				for side in [-1,1]:
+					_canvas().draw_line(Vector2(3,side*3),Vector2(sin(_visual_seconds*4)*5,side*11),Color("76aa86"),4)
+				_canvas().draw_circle(Vector2(9,0),3.2,Color("95bc86"))
+				_canvas().draw_set_transform(center+Vector2(0,-25),0,Vector2(1,.78))
+				_canvas().draw_circle(Vector2.ZERO,8,Color("386953"))
+				_canvas().draw_arc(Vector2.ZERO,6,0,TAU,6,Color("bdd286"),1.5)
+				_canvas().draw_set_transform(Vector2.ZERO)
+				continue
 			_water_asset(_marine_life_texture, frame, marine_row, 4, 6, Vector2.ZERO, Vector2(85, 65) if species == "shark" else Vector2(38, 38), Color("b0e1ec"))
 			_canvas().draw_set_transform(Vector2.ZERO)
 			continue
@@ -502,6 +621,9 @@ var _local_view_rect := Rect2()
 var _tile_view_rect := Rect2()
 var _object_view_rect := Rect2()
 var _draw_detail_level := 2
+var _frame_average := .033
+var _under_pressure := false
+var _no_effects: Array[Vector2i] = []
 var _quality_detail_cap := 2
 var _has_action_animation := false
 var _weather := "CLEAR"
@@ -540,14 +662,21 @@ func _ready() -> void:
 		add_child(_dynamic_layer)
 
 
+func _update_season_shader() -> void:
+	if _terrain_mesh != null:
+		var tints := {"SPRING":Vector3(.96,1.05,.97),"SUMMER":Vector3(1.04,1.01,.94),"AUTUMN":Vector3(1.13,.93,.78),"WINTER":Vector3(.89,.98,1.1)}
+		_terrain_mesh.material.set_shader_parameter("season_tint",tints.get(_season,Vector3.ONE))
+
 func configure_environment(calendar: Dictionary) -> void:
 	var old_season := _season
 	var old_progress := _season_progress
 	_season = str(calendar.get("season","SUMMER")).to_upper()
 	_season_progress = fposmod(float(calendar.get("day",1))-1.0,30.0)/30.0
 	if old_season != _season or old_progress != _season_progress:
+		_update_season_shader()
 		for node: Node2D in _depth_items.values():
 			node.queue_redraw()
+	_sun_offset = clampf((float(calendar.get("hour",12))-12)*2,-14,14)
 	_night_light = str(calendar.get("phase", "DAY")) in ["NIGHT", "DUSK"]
 	_weather = str(calendar.get("weather", "CLEAR")).to_upper()
 	_weather_intensity = clampf(float(calendar.get("weather_intensity", 0.0)), 0.0, 1.0)
@@ -808,6 +937,12 @@ func _process(delta: float) -> void:
 	if not _simulation_running:
 		return
 	_visual_seconds += delta
+	if OS.has_feature("web"):
+		_frame_average = lerpf(_frame_average,minf(.1,delta),.06)
+		if _frame_average > .039:
+			_under_pressure = true
+		elif _frame_average < .035:
+			_under_pressure = false
 	# Advance once per rendered frame: 30 FPS on web, 60 on desktop.
 	# Never add a second animation timer that would introduce uneven cadence.
 	var changed := false
@@ -856,7 +991,7 @@ func _process(delta: float) -> void:
 	var has_falling_tree := _resource_fall_started_ms.values().any(func(started: Variant) -> bool:
 		return _visual_msec() - int(started) < 900
 	)
-	var has_environment_motion := _wind_speed > 0.15 or _weather != "CLEAR" or (not _water_profiles.is_empty() and not cave_view)
+	var has_environment_motion := _planet_animated or _wind_speed > 0.15 or _weather != "CLEAR" or (not _water_profiles.is_empty() and not cave_view)
 	var speaking := _speech_cues.values().any(func(cue: Dictionary) -> bool: return _visual_seconds - float(cue.started) < 5.0)
 	var interacting := _cargo_cues.values().any(func(cue: Dictionary) -> bool: return _visual_seconds-float(cue.started) < 1.3) or _door_cues.values().any(func(started: float) -> bool: return _visual_seconds-started < 1.5)
 	if changed or _has_action_animation or has_falling_tree or has_environment_motion or speaking or interacting:
@@ -1025,7 +1160,8 @@ func _draw() -> void:
 		return
 
 	_wave_batches = [[],[],[]]
-	for coordinate: Vector2i in (_effect_coordinates if _is_dynamic_layer else _ordered_coordinates):
+	var effects := _no_effects if _draw_detail_level == 0 else _effect_coordinates
+	for coordinate: Vector2i in (effects if _is_dynamic_layer else _ordered_coordinates):
 		var tile_position: Vector2 = _terrain_positions.get(coordinate,Vector2.ZERO)
 		if not _is_on_screen(tile_position, 400.0 if _mountain_profiles.has(coordinate) else 100.0):
 			continue
@@ -1047,6 +1183,7 @@ func _draw() -> void:
 	if not _is_dynamic_layer:
 		return
 	_flush_water_waves()
+	_draw_planet()
 
 	# Static scenery is sorted only when world data changes. Merge moving
 	# citizens into that order instead of sorting every tree and cliff per frame.
@@ -1097,11 +1234,15 @@ func _canvas() -> Node2D:
 func _sync_depth_items(objects: Array[Dictionary]) -> void:
 	var seen := {}
 	var rank := 0
-	var ambient_budget := 48 if _quality_detail_cap > 0 else 0
+	var ambient_budget := 48 if _draw_detail_level > 0 else 0
 	for item: Dictionary in objects:
-		var key := str(item.kind)+":"+str(item.data.get("id", ""))+":"+str(item.data.get("x",0))+":"+str(item.data.get("y",0))
+		var key: String
 		if item.kind == "entity":
 			key = "entity:"+str(item.data.get("id", ""))
+		else:
+			if not item.has("draw_key"):
+				item.draw_key = str(item.kind)+":"+str(item.data.get("id", ""))+":"+str(item.data.get("x",0))+":"+str(item.data.get("y",0))
+			key = item.draw_key
 		seen[key] = true
 		var node = _depth_items.get(key)
 		if node == null:
@@ -1111,7 +1252,7 @@ func _sync_depth_items(objects: Array[Dictionary]) -> void:
 			node.phase = float(posmod(hash(key),100))*.001
 			add_child(node)
 			_depth_items[key] = node
-		var changed: bool = node.item != item
+		var changed: bool = not is_same(node.item, item) and node.item != item
 		node.item = item
 		var was_visible: bool = node.visible
 		node.visible = true
@@ -1130,7 +1271,10 @@ func _sync_depth_items(objects: Array[Dictionary]) -> void:
 			animated = str(item.data.get("structure_type", "")).to_lower() in ["campfire", "torch", "farm", "shelter", "house", "home", "tent", "storage", "workbench"]
 		var waterfall: bool = item.kind == "terrace" and _water_profiles.has(Vector2i(item.data.x,item.data.y))
 		var effect_due: bool = floori((_visual_seconds+node.phase)*10) != floori((node.last_paint+node.phase)*10)
-		if changed or not was_visible or item.kind == "entity" or waterfall or (animated and effect_due):
+		# Position, pose data and visibility changes always paint immediately.
+		# Retain stationary sprites between animation frames on the web.
+		var actor_due: bool = item.kind == "entity" and (_quality_detail_cap > 0 or _visual_seconds-node.last_paint >= .06)
+		if changed or not was_visible or actor_due or ((waterfall or animated) and effect_due):
 			node.queue_redraw()
 	for key: String in _depth_items:
 		if not seen.has(key):
@@ -1492,7 +1636,7 @@ func _draw_mountain(coordinate: Vector2i, tile_center: Vector2, elevation: float
 		return
 	var variation: int = posmod(coordinate.x * 17 + coordinate.y * 31, 11)
 	var is_major_peak: bool = variation < 5 or elevation > 0.86
-	var shadow_center := tile_center + Vector2(5, 7)
+	var shadow_center := tile_center + Vector2(_sun_offset, 7)
 	_canvas().draw_colored_polygon(PackedVector2Array([
 		shadow_center + Vector2(-22, 0), shadow_center + Vector2(0, -8),
 		shadow_center + Vector2(25, 0), shadow_center + Vector2(0, 10)
@@ -1958,6 +2102,8 @@ func _draw_crop_motion(base: Vector2, structure: Dictionary) -> void:
 		var tip := stem + Vector2(0, -3 - growth * 10) + push
 		var tint := Color("d7b85c") if ripe and crop == "wheat" else Color("70a84c")
 		tip += Vector2(stress*3,stress*6)
+		if not ripe:
+			tint = tint.lerp(Color("cfaa57"),.45) if _season=="AUTUMN" else tint.lerp(Color("bdcabe"),.55) if _season=="WINTER" else tint
 		tint = tint.lerp(Color("9e8154"),stress)
 		_canvas().draw_line(stem, tip, tint, 1.3)
 		if crop == "wheat":
@@ -2207,7 +2353,7 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 	var base := tile_center + Vector2(weather_shiver, 3 + bob)
 	var is_player: bool = "player" in entity.get("tags", [])
 	# The source sprite supplies the character; code adds only world-space feedback.
-	NaturalDetails.shadow(_canvas(),tile_center,13,_draw_detail_level)
+	NaturalDetails.shadow(_canvas(),tile_center+Vector2(_sun_offset*.3,0),13,_draw_detail_level)
 	var facing := float(_entity_facing.get(entity_key, 1.0))
 	if working and action_target.has("x") and action_target.has("y"):
 		var contact := map_to_local(Vector2i(int(action_target["x"]), int(action_target["y"])))
@@ -2712,6 +2858,8 @@ func _rebuild_draw_order() -> void:
 
 
 func _rebuild_terrain_mesh() -> void:
+	var corner_colors := {}
+	var corners := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.ONE, Vector2i.DOWN]
 	# One cached mesh replaces thousands of individual ground/texture commands.
 	# Rebuild only when world data or the streamed chunk window changes.
 	if not _terrain_mesh_dirty:
@@ -2724,6 +2872,7 @@ func _rebuild_terrain_mesh() -> void:
 		var surface_material := ShaderMaterial.new()
 		surface_material.shader = preload("res://scripts/world/TerrainSurface.gdshader")
 		_terrain_mesh.material = surface_material
+		_update_season_shader()
 		add_child(_terrain_mesh)
 	_terrain_mesh.texture = _environment_atlas
 	_terrain_mesh.visible = not (underwater_view or cave_view)
@@ -2739,25 +2888,18 @@ func _rebuild_terrain_mesh() -> void:
 	for coordinate: Vector2i in _ordered_coordinates:
 		var data: Dictionary = _tiles[coordinate]
 		var terrain := str(data.get("terrain", "grass")).to_lower()
-		var ground: Color = TERRAIN_COLORS.get(terrain, FALLBACK_COLOR)
-		if terrain in ["water", "ocean"]:
-			ground = ground.darkened(float(_water_profiles.get(coordinate, {}).get("exposure", 0.0)) * 0.14)
-		ground = ground.lightened(sin(coordinate.x * 0.19 + coordinate.y * 0.13) * 0.025)
-		ground.a = 0.12
-		if terrain in ["snow", "tundra", "ice", "water", "ocean", "wetland", "swamp"]:
-			ground.a = 0.06
-		elif terrain in ["stone", "mountain"]:
-			ground.a = 0.3
 		var region: Array = _terrain_sprite_regions.get(aliases.get(terrain, terrain), [])
-		if region.size() != 4 or _environment_atlas == null:
-			ground.a = 0.0
+		var textured := region.size() == 4 and _environment_atlas != null
 		var diamond := _diamond_at(ground_to_local(coordinate))
 		var vertex_start := vertices.size()
 		var shift := posmod(coordinate.x * 17 + coordinate.y * 31 + int(data.get("metadata", {}).get("variant", 0)), 4)
 		for index: int in range(4):
 			vertices.append(Vector3(diamond[index].x, diamond[index].y, 0))
-			colors.append(_blended_ground_color(coordinate, index))
-			uvs.append((Vector2(float(region[0]), float(region[1])) + surface[(index + shift) % 4]) / _environment_atlas.get_size() if ground.a > 0 else Vector2.ZERO)
+			var corner: Vector2i = coordinate + corners[index]
+			if not corner_colors.has(corner):
+				corner_colors[corner] = _blended_ground_color(coordinate, index)
+			colors.append(corner_colors[corner])
+			uvs.append((Vector2(float(region[0]), float(region[1])) + surface[(index + shift) % 4]) / _environment_atlas.get_size() if textured else Vector2.ZERO)
 		for index: int in [0, 1, 2, 0, 2, 3]:
 			indices.append(vertex_start + index)
 	var arrays := []
@@ -2798,7 +2940,7 @@ func _update_local_view_rect() -> void:
 	_tile_view_rect = _local_view_rect.grow(100.0)
 	_object_view_rect = _local_view_rect.grow(150.0)
 	var screen_tile_width := tile_width * absf(canvas_transform.get_scale().x)
-	_draw_detail_level = mini(_quality_detail_cap, 2 if screen_tile_width >= 42.0 else (1 if screen_tile_width >= 22.0 else 0))
+	_draw_detail_level = mini(0 if _under_pressure else _quality_detail_cap, 2 if screen_tile_width >= 42.0 else (1 if screen_tile_width >= 22.0 else 0))
 
 
 func _is_coordinate_visible(coordinate: Vector2i) -> bool:
@@ -2826,6 +2968,8 @@ func _rebuild_scenery() -> void:
 	_scenery_mesh.visible = not (cave_view or underwater_view)
 
 
+const BIOME_TINTS := {"tropical":Color("448750"),"snowland":Color("dce6ec"),"desert":Color("daa965"),"wetland":Color("527d69"),"forest":Color("577a42")}
+
 func _blended_ground_color(coordinate: Vector2i, corner: int) -> Color:
 	# All tiles touching a vertex use the same average: edges share a color.
 	var offsets: Array = [[Vector2i.ZERO, Vector2i(-1,0), Vector2i(0,-1), Vector2i(-1,-1)], [Vector2i.ZERO,Vector2i(1,0),Vector2i(0,-1),Vector2i(1,-1)], [Vector2i.ZERO,Vector2i(1,0),Vector2i(0,1),Vector2i(1,1)], [Vector2i.ZERO,Vector2i(-1,0),Vector2i(0,1),Vector2i(-1,1)]][corner]
@@ -2837,6 +2981,9 @@ func _blended_ground_color(coordinate: Vector2i, corner: int) -> Color:
 			continue
 		var terrain := str(_tiles[at].get("terrain","grass")).to_lower()
 		var tint: Color = TERRAIN_COLORS.get(terrain,FALLBACK_COLOR)
+		var biome := str(_tiles[at].get("metadata",{}).get("biome",""))
+		if terrain in ["grass","meadow","forest","dirt","sand","savanna","desert"] and BIOME_TINTS.has(biome):
+			tint = tint.lerp(BIOME_TINTS[biome],.42)
 		if terrain in ["water","ocean"]:
 			tint = tint.darkened(float(_water_profiles.get(at,{}).get("exposure",0.0)) * 0.14)
 		var conditions := _surface_at(at)

@@ -1,5 +1,6 @@
 """Account-owned life history and directional relationship presentation."""
 from app.player_dashboard import esc
+from app import player_replay
 from app.application.services.citizen_digest import event_digest
 
 
@@ -35,10 +36,26 @@ def panels(user, world, entity):
         cards.append('<article class="relationship"><img class="bond-portrait" loading="lazy" src="/account/portrait/'+esc(adult_base(other))+'" alt=""><strong>'+esc(other.name)+'</strong><span class="badge">'+label+'</span><p class="muted">Familiarity '+str(round(bond.familiarity*100))+'% · Trust '+str(round(bond.trust*100))+'%</p><small class="muted">'+str(bond.interactions)+' recorded interactions · Tick '+str(bond.last_interaction_tick)+'</small></article>')
         if len(cards) >= 12:
             break
-    return daily + timeline + '<section class="panel" id="relationships"><span class="eyebrow">People they know</span><h2>Relationships</h2><p class="muted">Your citizen’s recorded perspective</p>'+(''.join(cards) or '<p class="empty">Relationships appear after social encounters.</p>')+'</section>'
+    from .player_legacies import journal
+    return player_replay.replay(world) + journal(world, entity) + daily + timeline + '<section class="panel" id="relationships"><span class="eyebrow">People they know</span><h2>Relationships</h2><p class="muted">Your citizen’s recorded perspective</p>'+(''.join(cards) or '<p class="empty">Relationships appear after social encounters.</p>')+'</section>'
 
 
-SCRIPT = r"""
+SCRIPT = player_replay.SCRIPT + r"""
+(()=>{
+ const slider=document.getElementById('legacy-range');
+ if(!slider)return;
+ const box=document.getElementById('legacy-events'),rows=[...box.children].reverse();
+ function show(n){
+   rows.forEach((row,i)=>row.hidden=i>=n);
+   document.getElementById('legacy-number').value=rows[n-1].id.slice(7);
+   box.scrollTop=0;
+ }
+ slider.addEventListener('input',()=>show(+slider.value));
+ document.getElementById('legacies').addEventListener('click',e=>{
+   const a=e.target.closest('a[href^="#legacy-"]');
+   if(a){slider.value=rows.indexOf(document.getElementById(a.hash.slice(1)))+1;show(+slider.value);}
+ });
+})();
 (()=>{const panel=document.querySelector('#timeline');if(!panel)return;try{
  const key='realm-visit:'+panel.dataset.historyKey,events=[...panel.querySelectorAll('[data-tick]')];
  const stored=localStorage.getItem(key),last=stored===null?null:Number(stored),latest=Math.max(0,...events.map(e=>Number(e.dataset.tick)));

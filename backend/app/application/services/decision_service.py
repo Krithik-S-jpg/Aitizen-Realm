@@ -197,6 +197,8 @@ class DecisionService:
                     candidate.score += .08
                     candidate.reason += " Personal ambition: " + ambition["title"] + "."
             options.sort(key=lambda candidate: -candidate.score)
+        from .legacies import weigh
+        weigh(world, entity, options)
         from app.core.config import settings
         mode = entity.metadata.get("ai_mode", "local_llm" if settings.LLM_CITIZEN_ID == str(entity.id) else "utility")
         from app.application.services.ai_provider import model_for
@@ -1576,9 +1578,11 @@ class DecisionService:
     def _threats(
         world: World, entity: Entity, include_warning: bool = True
     ) -> list[tuple[int, int]]:
+        from .living_planet import nearby
+        danger = nearby(world, entity)
         if sheltered(world, entity):
-            return []
-        threats = [
+            return danger
+        threats = danger + [
             (other.x, other.y)
             for other in world.entities.values()
             if other.active
@@ -1830,10 +1834,13 @@ class DecisionService:
         if not candidates:
             raise ValueError("Known frontiers recently failed; wait before retrying.")
         from app.application.services.world_secrets import frontier_interest
+        from .legacies import route_preference
+        preference = route_preference(world, entity)
         target = max(
             candidates,
             key=lambda item: (
                 -danger_cost(entity, item.x, item.y, knowledge.last_observation_tick),
+                preference(item.x, item.y),
                 frontier(item),
                 frontier_interest(entity, knowledge, item),
                 -entity.distance_squared_to(item.x, item.y),

@@ -139,6 +139,7 @@ func _draw_region() -> void:
 
 
 func _draw_rain(max_count: int) -> void:
+	var streaks := PackedVector2Array()
 	var count: int = roundi(float(max_count) * _display_intensity)
 	var wind_x: float = sin(deg_to_rad(_wind_direction)) * (3.0 + _wind_speed * 0.45)
 	for index in range(count):
@@ -153,6 +154,10 @@ func _draw_rain(max_count: int) -> void:
 		)
 		if not _local_view_rect.has_point(start) or not _allows_point(start):
 			continue
+		if _quality_scale < .5:
+			streaks.append(start)
+			streaks.append(start + Vector2(wind_x*.7, 14+index%5))
+			continue
 		var depth: float = 0.45 + float(index % 4) * 0.16
 		draw_line(
 			start,
@@ -162,6 +167,9 @@ func _draw_rain(max_count: int) -> void:
 			true
 		)
 
+
+	if not streaks.is_empty():
+		draw_multiline(streaks, Color(.68,.80,.91,.36), -1.0)
 
 func _draw_splashes(max_count: int) -> void:
 	var count: int = roundi(float(max_count) * _display_intensity)

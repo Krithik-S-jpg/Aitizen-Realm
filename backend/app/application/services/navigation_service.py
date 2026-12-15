@@ -613,7 +613,7 @@ class NavigationService:
         roads = {
             (site.x, site.y)
             for site in world.structures.values()
-            if site.completed and site.structure_type == StructureType.ROAD
+            if site.completed and site.condition > 20 and site.structure_type == StructureType.ROAD
         }
         while frontier:
             _, current = heapq.heappop(frontier)
@@ -637,6 +637,9 @@ class NavigationService:
                 )
                 warning = entity.metadata.get("wildlife_warning", {})
                 from app.application.services.adaptive_learning import danger_cost
+                if world.ecology.get("planet", {}).get("active"):
+                    if f"{neighbor[0]},{neighbor[1]}" in world.ecology["planet"]["active"]:
+                        new_cost += 100
                 new_cost += danger_cost(entity, neighbor[0], neighbor[1], entity.metadata.get("decision_tick", 0))
                 if warning.get("expires", -1) >= entity.metadata.get(
                     "decision_tick", 0

@@ -31,10 +31,11 @@ def consider_expedition(decisions, world, entity, tick, threats):
     entity.metadata.pop("expedition_approach", None)
     navigation = decisions._navigation
     try:
+        from .cave_service import can_descend
         for cave in world.caves.values():
             if (
                 f"{cave['x']},{cave['y']}" in known.tiles
-                and cave["id"] not in entity.metadata.get("explored_caves", [])
+                and (cave["id"] not in entity.metadata.get("explored_caves", []) or can_descend(world,entity,cave))
                 and entity.distance_squared_to(cave["x"], cave["y"]) <= 16
             ):
                 if entity.distance_squared_to(cave["x"], cave["y"]) <= 1:

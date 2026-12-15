@@ -385,6 +385,14 @@ class AnimalService:
     ) -> None:
         species = str(animal.metadata.get("species", "rabbit"))
         profile = self.PROFILES.get(species, self.PROFILES["rabbit"])
+        from .living_planet import nearby
+        danger = nearby(world, animal)
+        if danger:
+            x, y = min(danger, key=lambda p: animal.distance_squared_to(*p))
+            dx, dy = animal.x-x, animal.y-y
+            if self._step_toward(world, animal, animal.x+(dx or int(not dy))*2,
+                                 animal.y+dy*2, "flee", tick, allow_diagonal=True):
+                return
         animal.metadata.setdefault("home_x", animal.x)
         animal.metadata.setdefault("home_y", animal.y)
         needs = animal.needs

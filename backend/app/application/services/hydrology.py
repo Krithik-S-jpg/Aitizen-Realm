@@ -119,6 +119,8 @@ def advance(world, tick, calendar):
                     banks[key] = {"x":x,"y":y,"walkable":tile.walkable,"threshold":candidate,
                                   "parent":list(position)}
                     heapq.heappush(frontier,(candidate,distance+1,(x,y)))
+        for bank in banks.values():
+            bank["threshold"] = world.retrieve_tile(bank["x"],bank["y"]).metadata.get("spill_threshold",bank["threshold"])
         state["banks"] = sorted(banks.values(), key=lambda b:b["threshold"])
         state["version"] = 2
         state["chunk_count"] = len(world.chunks)
@@ -129,6 +131,7 @@ def advance(world, tick, calendar):
     level += max(-.04, min(.06, target - level))
     bridges = {(s.x, s.y) for s in world.structures.values()
                if s.structure_type.value == "BRIDGE" and s.completed and s.condition > 0}
+    from .living_planet import erode
     flooded = 0
     for bank in state["banks"]:
         tile = world.retrieve_tile(bank["x"], bank["y"])
@@ -147,10 +150,14 @@ def advance(world, tick, calendar):
         bank_level += max(-.04, min(.06, local_target - bank_level))
         bank["level"] = round(bank_level, 4)
         upstream = world.retrieve_tile(*bank["parent"]) if "parent" in bank else None
+        if tick % 24 == 0:
+            erode(world, tile, bank, tick, bank_level, upstream)
         wet = bank_level > bank["threshold"] and (upstream is None or upstream.metadata.get("flooded",False))
         tile.metadata["flooded"] = wet
         tile.metadata["flood_depth"] = round(max(0, bank_level-bank["threshold"]),3) if wet else 0
         tile.metadata["flood_warning"] = "flooded" if wet else "rising_water" if bank_level > bank["threshold"]-.15 else "normal"
         tile.walkable = (not wet and bank["walkable"]) or (tile.x, tile.y) in bridges
         flooded += int(wet)
+    from .living_planet import reconcile_routes
+    reconcile_routes(world,tick)
     state.update(tick=tick, level=round(level, 4), flooded_tiles=flooded)

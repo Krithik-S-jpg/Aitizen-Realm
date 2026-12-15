@@ -193,26 +193,29 @@ async def capture_world_metrics(event: Event) -> None:
 
 async def advance_simulation_tick(event: Event) -> None:
     """Applies one authoritative tick in a deterministic transaction order."""
-    _world_service.advance_resources(event.tick)
-    _navigation_service.advance_all(event.tick)
-    _needs_service.advance_all(event.tick)
+    from app.application.services.observatory import measured, census
+    measured("world_service",_world_service.advance_resources, event.tick)
+    measured("navigation_service",_navigation_service.advance_all, event.tick)
+    measured("needs_service",_needs_service.advance_all, event.tick)
     from app.application.services.family_service import advance as advance_families
-    advance_families(_world_repository.get(), event.tick)
-    _animal_service.advance_all(event.tick)
-    _marine_service.advance_all(event.tick)
-    _cave_service.advance_all(event.tick)
-    _society_service.advance_all(event.tick)
-    advance_village(_world_repository.get(), event.tick)
-    _communication_service.advance_all(event.tick)
-    _settlement_service.advance_all(event.tick)
-    _decision_service.advance_all(event.tick)
-    _settlement_service.advance_all(event.tick)
-    _memory_service.decay_all(event.tick)
+    measured("families", advance_families, _world_repository.get(), event.tick)
+    measured("animal_service",_animal_service.advance_all, event.tick)
+    measured("marine_service",_marine_service.advance_all, event.tick)
+    measured("cave_service",_cave_service.advance_all, event.tick)
+    measured("society_service",_society_service.advance_all, event.tick)
+    measured("villages", advance_village, _world_repository.get(), event.tick)
+    measured("communication_service",_communication_service.advance_all, event.tick)
+    measured("settlement_service",_settlement_service.advance_all, event.tick)
+    measured("decision_service",_decision_service.advance_all, event.tick)
+    measured("settlement_service",_settlement_service.advance_all, event.tick)
+    measured("memory_service",_memory_service.decay_all, event.tick)
     from app.application.services.scenario_service import advance
     world = _world_repository.get()
     if world is not None:
         advance(world, event.tick)
-    _analytics_service.capture(event.tick)
+    measured("analytics_service",_analytics_service.capture, event.tick)
+    if world is not None:
+        measured("census", census, world, event.tick, world.seasonal_life.get("day", 1))
     from app.application.services.recovery_service import save_recovery
     await save_recovery(event.tick)
 

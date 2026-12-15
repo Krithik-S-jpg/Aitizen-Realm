@@ -57,7 +57,9 @@ class HostedBackend:
             from app.player_accounts import portal
             return await portal(scope, receive, send)
         if scope["type"] == "http" and scope["path"] == "/healthz" and scope["method"] == "GET":
-            return await JSONResponse({"status": "ok"})(scope, receive, send)
+            revision = os.environ.get("RENDER_GIT_COMMIT", "")[:12]
+            release = {"X-Realm-Revision": revision} if revision and revision.isalnum() else {}
+            return await JSONResponse({"status": "ok"}, headers=release)(scope, receive, send)
         headers = dict(scope.get("headers", []))
         supplied = headers.get(b"authorization", b"")
         expected = ("Bearer " + self.token).encode()

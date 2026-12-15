@@ -161,11 +161,12 @@ class CommunicationService:
         citizens = [e for e in world.entities.values() if self._available(e) and "autonomous" in e.tags]
         from app.application.services.community_routines import complete_deliveries, converse
         complete_deliveries(self, world, tick)
+        from .observatory import Neighborhood
+        index = Neighborhood(citizens)
         for sender in citizens:
             if tick < sender.metadata.get("next_conversation_tick", 0):
                 continue
-            nearby = [e for e in citizens if e.id != sender.id and sender.distance_squared_to(e.x, e.y) <= 4
-                      and tick >= e.metadata.get("next_conversation_tick", 0)]
+            nearby = [e for e in index.around(sender, 2) if tick >= e.metadata.get("next_conversation_tick", 0)]
             if not nearby:
                 continue
             recipient = min(nearby, key=lambda e: (
