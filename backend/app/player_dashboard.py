@@ -2,6 +2,8 @@
 import html
 from starlette.responses import HTMLResponse, RedirectResponse
 
+from app.domain.models.appearance import adult_base
+
 def esc(value):
     return html.escape(str(value), quote=True)
 
@@ -88,7 +90,7 @@ async def status(request):
     if joined and request.query_params.get('details') == '1':
         action = world.actions.get(world.active_actions.get(str(entity.id), ''))
         payload['citizen'] = {
-            'name': entity.name, 'avatar': entity.avatar_id.value,
+            'name': entity.name, 'avatar': adult_base(entity), 'appearance': entity.appearance.model_dump() if getattr(entity,'appearance',None) else None,
             'activity': action.action_type.value.replace('_', ' ').title() if action else str(entity.metadata.get('state', 'Idle')).replace('_', ' ').title(),
             'needs': {key: max(0, min(100, float(getattr(entity.needs, key)))) for key in ('health', 'energy', 'hunger', 'thirst')} if entity.needs else {},
             'memories': len(world.episodes.get(str(entity.id), [])),

@@ -2235,7 +2235,7 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 			if not carrying_wood and elapsed < .24 and CitizenVisuals.has_native_action(avatar, "turn"):
 				pose = "turn"
 				phase = clampf(elapsed / .24 if back else 1.0 - elapsed / .24, 0, .999)
-		_draw_agent_sprite(Vector2.ZERO, pose, phase, avatar)
+		_draw_agent_sprite(Vector2.ZERO, pose, phase, avatar, entity.get("appearance"))
 	if not seasonal_work.is_empty():
 		preload("res://scripts/world/SeasonalVisuals.gd").work(_canvas(),seasonal_work,phase,_draw_detail_level)
 	if travel_mode == "swim":
@@ -2383,7 +2383,7 @@ func _speech_bubble_style() -> StyleBoxFlat:
 		_speech_style.set_corner_radius_all(7)
 	return _speech_style
 
-func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id := "scout") -> void:
+func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id := "scout", look: Variant = null) -> void:
 	var identity_frames := CitizenVisuals.action_frames(avatar_id, action)
 	if not identity_frames.is_empty():
 		var cycle := 0.8 if action in ["move", "move_back", "carry", "carry_back", "walk", "run"] else 2.4 if action in ["sleep", "rest", "idle"] else 1.2
@@ -2395,7 +2395,10 @@ func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id :
 		var breath := 1.0 + sin(phase * TAU / 3.6) * .006 if action in ["idle","rest"] else 1.0
 		var sprite_size := source.size * ratio * Vector2(1,breath)
 		var destination := Rect2(base + Vector2(float(frame[4])*ratio, -sprite_size.y), sprite_size)
-		_canvas().draw_texture_rect_region(CitizenVisuals.texture(avatar_id, action), destination, source)
+		var sheet := CitizenVisuals.texture(avatar_id, action)
+		if look is Dictionary and avatar_id.begins_with("adult_"):
+			preload("res://scripts/world/Wardrobe.gd").apply(_canvas(),sheet,source,look)
+		_canvas().draw_texture_rect_region(sheet, destination, source)
 		return
 	var resolved_avatar := avatar_id if avatar_id in CITIZEN_AVATAR_ORDER else "scout"
 	var tint: Color = Color.WHITE if resolved_avatar == "scout" else Color.WHITE.lerp(CITIZEN_AVATAR_TINTS[resolved_avatar], 0.5)

@@ -148,6 +148,7 @@ func _ready() -> void:
 	crafting_panel.connect(
 		"refresh_requested", Callable(actions_client, "fetch_blueprints")
 	)
+	admin_panel.restyle_requested.connect(entity_client.restyle)
 	admin_panel.create_agent_requested.connect(entity_client.create_agent)
 	admin_panel.remove_agent_requested.connect(entity_client.remove_agent)
 	admin_panel.refresh_requested.connect(entity_client.fetch_overview)

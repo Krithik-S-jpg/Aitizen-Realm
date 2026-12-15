@@ -20,12 +20,54 @@ PORTAL_JS = r"""
  activate();addEventListener('hashchange',activate);
  const form=document.querySelector('form[action="/account/customize"]');
  if(form){const img=document.querySelector('#studio-image'),name=document.querySelector('#studio-name');
- const preview=()=>{const selected=form.querySelector('input[name="avatar_id"]:checked');if(selected)img.src='/account/portrait/'+encodeURIComponent(selected.value);name.textContent=form.elements.name.value||'Your citizen';};
- form.addEventListener('input',preview);form.addEventListener('reset',()=>setTimeout(preview,0));preview();}
+ const sources=new Map();
+ function paint(node,base,v){
+  if(!node)return;
+  const src='/account/portrait/'+base;
+  let pic=sources.get(src);
+  if(!pic){pic=new Image();sources.set(src,pic);pic.src=src;}
+  node.dataset.render=JSON.stringify([base,v]);
+  const ticket=node.dataset.render;
+  const draw=()=>{
+   if(node.dataset.render!==ticket)return;
+   const cv=document.createElement('canvas'),w=cv.width=pic.naturalWidth,h=cv.height=pic.naturalHeight,ctx=cv.getContext('2d');
+   ctx.drawImage(pic,0,0);
+   const pixels=ctx.getImageData(0,0,w,h),d=pixels.data;
+   const rgb=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16));
+   const hair=rgb(v.hair_color),cloth=rgb(v.clothing_color);
+   for(let i=0;i<d.length;i+=4){
+    if(!d[i+3])continue;
+    const x=(i/4%w)/w-.52,y=Math.floor(i/4/w)/h,L=Math.min(1.7,Math.max(.23,(d[i]*.3+d[i+1]*.59+d[i+2]*.11)/109));
+    let c=null;
+    if(v.hair!='bald'&&(y<(v.hair=='cropped'?.036:.061)||(x<-.045&&y<(v.hair=='long'?.31:v.hair=='tied'?.21:.11))))c=hair;
+    else if(y<.16||(d[i]>d[i+1]*1.18&&d[i+1]>d[i+2]*1.1&&Math.abs(x)>.14&&y<.55)){
+     const tone=({fair:1.28,light:1.14,medium:1,tan:.87,brown:.68,deep:.48})[v.skin];
+     for(let k=0;k<3;k++)d[i+k]*=tone*(y>.09&&y<.14?(v.face=='round'?1.09:v.face=='angular'?.86:1):1);
+     if(v.hair=='bald'&&y<.06)c=[204,145,102].map(n=>n*tone);
+     if(v.facial_hair!='none'&&y>.105&&y<.149&&x>-.038)c=v.facial_hair=='beard'?hair:hair.map((n,k)=>(n+d[i+k])/2);
+     if(y>.072&&y<.085&&Math.abs(x-.04)<.013)c=rgb(({brown:'#402810',green:'#337744',blue:'#3377bb',grey:'#888888',hazel:'#89662d'})[v.eyes]);
+    }else if(y<(v.clothing=='dress'?.78:v.clothing=='workwear'?.48:.55)){
+     c=cloth;
+     if(v.clothing=='workwear'&&(Math.abs(Math.abs(x)-.07)<.018||Math.abs(y-.42)<.015))c=[84,54,33];
+     if(v.clothing=='dress'&&Math.abs(y-.72)<.015)c=cloth.map(n=>n*1.6);
+    }else if(y>(v.footwear=='boots'?.8:.92))c=[82,51,31].map(n=>n*(v.footwear=='sandals'?1.7:v.footwear=='shoes'?.65:1));
+    if(c)for(let k=0;k<3;k++)d[i+k]=c[k]*L;
+   }
+   ctx.putImageData(pixels,0,0);
+   cv.className=node.className;cv.setAttribute('role','img');cv.setAttribute('aria-label',node.alt||'Citizen preview');
+   if(node.id==='studio-image'){cv.style.width='112px';cv.style.height='auto';}
+   if(node.preview)node.preview.remove();
+   node.hidden=true;node.style.display='none';node.after(cv);node.preview=cv;
+  };
+  if(pic.naturalWidth)draw();else pic.addEventListener('load',draw,{once:true});
+ }
+ const preview=()=>{const v=Object.fromEntries(new FormData(form));paint(img,v.avatar_id,v);name.textContent=v.name||'Your citizen';};
+ form.addEventListener('input',preview);form.addEventListener('reset',()=>setTimeout(preview,0));preview();
+ const initial=Object.fromEntries(new FormData(form));paint(document.querySelector('.citizen-portrait'),initial.avatar_id,initial);}
  const chat=document.querySelector('.compose');if(chat)chat.addEventListener('submit',()=>{const b=chat.querySelector('button');b.disabled=true;b.textContent='Waiting for reply…';});
  let pending=false;
  const poll=async()=>{if(document.hidden||pending)return;pending=true;try{const r=await fetch('/account/status?details=1',{credentials:'same-origin',cache:'no-store'});if(r.status===401){document.querySelector('#live-status').textContent='Session expired · sign in again';return;}if(!r.ok)throw Error();const d=await r.json();document.querySelector('#live-status').textContent=d.status;
- if(d.citizen){const c=d.citizen,p=document.querySelector('.citizen-portrait');if(p){p.src='/account/portrait/'+encodeURIComponent(c.avatar);p.alt=c.name;}document.querySelector('.hero h1').textContent=c.name;
+ if(d.citizen){const c=d.citizen,p=document.querySelector('.citizen-portrait');if(p){if(c.appearance){const key=JSON.stringify([c.avatar,c.appearance]);if(p.dataset.render!==key)paint(p,c.avatar,c.appearance);}else if(!p.dataset.render)p.src='/account/portrait/'+encodeURIComponent(c.avatar);p.alt=c.name;}document.querySelector('.hero h1').textContent=c.name;
  const metrics=document.querySelectorAll('.metric strong');if(metrics.length===4){metrics[1].textContent=c.name;metrics[2].textContent=c.activity;metrics[3].textContent=c.memories;}
  for(const [key,value] of Object.entries(c.needs)){const n=document.querySelector('[data-need="'+key+'"]');if(!n)continue;n.querySelector('label span').textContent=Math.round(value)+'/100';n.querySelector('[role="meter"]').setAttribute('aria-valuenow',value);const fill=n.querySelector('.fill');fill.style.width=value+'%';const risk=(key==='hunger'||key==='thirst')?value:100-value;fill.classList.toggle('warning',risk>=50&&risk<75);fill.classList.toggle('danger',risk>=75);}}
  let n=document.querySelector('#availability-note');if(!n){n=document.createElement('div');n.id='availability-note';n.className='connection-note';document.querySelector('.hero-copy').append(n);}n.textContent=d.joined?'Updated just now':d.accepting?'The world is open. Refresh to join.':d.loaded?'World loaded · new players are not being accepted yet.':'Waiting for the administrator to load a world.';if(d.accepting&&!document.querySelector('form[action="/account/join"]')&&!d.joined){const a=document.createElement('a');a.href='/account';a.className='quiet';a.textContent='World ready · refresh';n.append(' ',a);}}catch(e){document.querySelector('#live-status').textContent='Reconnecting…';}finally{pending=false;}};
@@ -34,6 +76,8 @@ PORTAL_JS = r"""
 """
 
 
+
+from app.domain.models.appearance import adult_base
 
 def dashboard(user, world=None, entity=None, notice=''):
     ready = world is not None
@@ -64,7 +108,7 @@ def dashboard(user, world=None, entity=None, notice=''):
     map_panel = '<iframe class="map" title="Citizen map and live needs" src="/account/view"></iframe><p class="footnote">Live local map · refreshes every 5 seconds · gold marks your citizen. Surface terrain is shown for all observation layers.</p>' if joined else '<div class="empty"><div class="symbol">◇</div><h2>'+('Your place in the realm' if ready else 'The realm is being prepared')+'</h2><p>'+esc(notice or ('Join to meet your citizen.' if ready and world.shared_world.accepting_players else 'The administrator will open the shared world here.'))+'</p>'+cta+'</div>'
     chat = '<div class="chat-log">'+(history or '<div class="empty">Start a conversation with '+name+'.</div>')+'</div><form class="compose" method="post" action="/account/chat"><label for="message">Message your citizen</label><textarea id="message" name="message" maxlength="1000" required placeholder="What did you discover today?"></textarea><button class="primary">Send message →</button></form><p class="footnote">Chat does not issue commands. Replies fall back to simulation status when the model is unavailable.</p>' if joined and entity.active else '<div class="empty">'+('This citizen is inactive.' if joined else 'Chat opens when you join the shared world.')+'</div>'
     metrics = [('World', world_name, 'One shared realm'), ('Citizen', name if joined else 'Not linked yet', status), ('Activity', state, 'Live activity'), ('Memories', str(len(world.episodes.get(str(entity.id), []))) if joined else '—', 'Significant experiences')]
-    portrait = '<img class="citizen-portrait" src="/account/portrait/'+esc(entity.avatar_id.value)+'" alt="'+name+'">' if joined else '<div class="waiting-orbit" aria-hidden="true"><span></span></div>'
+    portrait = '<img class="citizen-portrait" src="/account/portrait/'+esc(adult_base(entity))+'" alt="'+name+'">' if joined else '<div class="waiting-orbit" aria-hidden="true"><span></span></div>'
     hero = '<section class="hero citizen-hero"><div class="portrait-stage">'+portrait+'<span class="stage-caption">'+('YOUR CITIZEN' if joined else 'YOUR NEXT CHAPTER')+'</span></div><div class="hero-copy"><span class="eyebrow">'+world_name+'</span><h1>'+name+'</h1><p class="muted">'+(state+' · '+esc(entity.gender.title())+' · '+esc(entity.diet.title()) if joined else 'Your citizen will join when the shared world opens.')+'</p><div class="world-status"><span id="live-status" class="badge '+('' if joined else 'waiting')+'" role="status">'+status+'</span>'+cta+'</div><a class="studio-link" href="#customize">'+('Edit appearance & name' if joined else 'Explore appearances')+' →</a></div></section>'
     if not joined:
         from app.player_customization import APPEARANCES

@@ -122,9 +122,11 @@ class EntityService:
                     else life_state
                 )
             )
+            from app.application.services.entity_presentation import visual_identity
             result.append(
                 {
                     **entity.model_dump(mode="json"),
+                    "visual_avatar": visual_identity(entity),
                     "kind": entity.kind.value.lower(),
                     "inventory": inventory.model_dump()
                     if inventory is not None

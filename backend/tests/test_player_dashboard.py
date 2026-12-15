@@ -37,7 +37,7 @@ def test_dashboard_scopes_map_and_chat(monkeypatch):
     assert '&lt;Alice&gt;' in response.text
     assert client.post('/account/chat',data={'message':'Hi'},headers={'origin':'https://evil.test'}).status_code==409
     from app.application.services import player_chat
-    async def reply(entity,message,model):
+    async def reply(entity,message,model,provider=None):
         assert entity is own
         return {'reply':'Hello','source':'Test status'}
     monkeypatch.setattr(player_chat,'reply',reply)
@@ -82,7 +82,7 @@ def test_character_customization_is_account_scoped(monkeypatch):
     world.entities={str(own.id):own,str(other.id):other}
     monkeypatch.setattr(accounts,'linked_citizen',lambda uid:(None,world,own))
     client=TestClient(accounts.portal,base_url='https://testserver')
-    data={'name':'New name','avatar_id':'miner','gender':'female','diet':'vegetarian','entity_id':str(other.id)}
+    data={'name':'New name','avatar_id':'adult_female','hair':'tied','clothing':'dress','gender':'female','diet':'vegetarian','entity_id':str(other.id)}
     assert client.post('/account/customize',data=data,follow_redirects=False).status_code==303
     assert own.name=='Alice'
     client.cookies.set(accounts.COOKIE,accounts.seal({'uid':'owner','name':'Alice','exp':time.time()+300}))
@@ -90,13 +90,15 @@ def test_character_customization_is_account_scoped(monkeypatch):
     assert own.name=='Alice'
     response=client.post('/account/customize',data=data,headers={'origin':'https://testserver'})
     assert response.status_code==200
-    assert own.name=='New name' and own.avatar_id==CitizenAvatar.MINER
+    assert own.appearance.hair == 'tied' and own.appearance.clothing == 'dress'
+    assert own.name=='New name' and own.avatar_id==CitizenAvatar.ADULT_FEMALE
     assert own.gender=='female' and own.diet=='vegetarian'
     assert other.name=='Other' and (own.x,own.y)==(12,12)
     client.post('/account/customize',data={**data,'avatar_id':'invalid','name':'bad'},headers={'origin':'https://testserver'})
+    assert own.appearance.hair == 'tied' and own.appearance.clothing == 'dress'
     assert own.name=='New name'
-    assert Entity.model_validate_json(own.model_dump_json()).avatar_id==CitizenAvatar.MINER
-    assert client.get('/account/portrait/miner').headers['content-type']=='image/png'
+    assert Entity.model_validate_json(own.model_dump_json()).avatar_id==CitizenAvatar.ADULT_FEMALE
+    assert client.get('/account/portrait/adult_female').headers['content-type']=='image/png'
 
 
 def test_godot_world_transport_stays_uncompressed():

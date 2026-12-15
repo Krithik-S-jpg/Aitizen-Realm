@@ -83,6 +83,23 @@ def give_supplies(entity_id: UUID, request: GiftRequest,
         _raise_entity_error(error)
 
 
+from app.domain.models.appearance import CharacterAppearance
+
+
+@router.post("/{entity_id}/appearance")
+def change_appearance(entity_id: UUID, request: CharacterAppearance,
+                      service: EntityService = Depends(get_entity_service)):
+    try:
+        entity = service.get(entity_id)
+        if entity.kind.value != "AGENT" or not entity.active:
+            raise ValueError("Choose an active citizen.")
+        entity.appearance = request
+        entity.avatar_id = CitizenAvatar("adult_" + request.base)
+        return _entity_payload(entity)
+    except (LookupError, ValueError) as error:
+        _raise_entity_error(error)
+
+
 @router.post("/{entity_id}/ai-mode")
 def change_ai_mode(entity_id: UUID, request: AIModeRequest,
                    service: NavigationService = Depends(get_navigation_service)) -> dict:
@@ -157,7 +174,8 @@ class CreateEntityRequest(BaseModel):
     y: int
     perception_radius: int = Field(default=6, ge=1, le=32)
     tags: set[str] = Field(default_factory=set)
-    avatar_id: CitizenAvatar = CitizenAvatar.SCOUT
+    avatar_id: CitizenAvatar = CitizenAvatar.ADULT_MALE
+    appearance: CharacterAppearance | None = None
     auto_spawn: bool = False
     gender: str = Field(default="unspecified", pattern="^(unspecified|female|male|nonbinary)$")
     diet: str = Field(default="omnivore", pattern="^(omnivore|vegetarian)$")
@@ -224,11 +242,12 @@ def create_entity(
             request.y,
             request.perception_radius,
             request.tags,
-            request.avatar_id,
+            CitizenAvatar("adult_" + request.appearance.base) if request.appearance else request.avatar_id,
             auto_spawn=request.auto_spawn,
             gender=request.gender,
             diet=request.diet,
         )
+        entity.appearance = request.appearance
         return _entity_payload(entity)
     except (LookupError, ValueError) as error:
         _raise_entity_error(error)

@@ -50,7 +50,11 @@ func set_ai_mode(entity_id: String, mode: String) -> void:
 func give_supplies(entity_id: String, recipient: String, item: String, amount: float) -> void:
 	_send(entities_url + "/" + entity_id + "/give", HTTPClient.METHOD_POST, "dive", JSON.stringify({"recipient_id": recipient, "item": item, "amount": amount}))
 
-func create_agent(agent_name: String, x: int, y: int, radius: int, autonomous: bool, avatar_id: String, gender := "unspecified", diet := "omnivore") -> void:
+func restyle(id: String, look: Dictionary) -> void:
+	_send(entities_url+"/"+id+"/appearance",HTTPClient.METHOD_POST,"restyle",JSON.stringify(look))
+
+
+func create_agent(agent_name: String, x: int, y: int, radius: int, autonomous: bool, avatar_id: String, gender := "unspecified", diet := "omnivore", appearance: Dictionary = {}) -> void:
 	var tags: Array[String] = []
 	if autonomous:
 		tags.append("autonomous")
@@ -62,6 +66,7 @@ func create_agent(agent_name: String, x: int, y: int, radius: int, autonomous: b
 		"perception_radius": radius,
 		"tags": tags,
 		"avatar_id": avatar_id,
+		"appearance": appearance if not appearance.is_empty() else null,
 		"gender": gender,
 		"diet": diet,
 		"auto_spawn": true
@@ -135,6 +140,8 @@ func _on_request_completed(
 	elif _operation != "overview" and typeof(parsed) == TYPE_DICTIONARY:
 		if _operation == "dive":
 			dive_started.emit()
+		elif _operation == "restyle":
+			fetch_overview()
 		elif _operation == "create":
 			entity_created.emit(parsed as Dictionary)
 		elif _operation == "observation":

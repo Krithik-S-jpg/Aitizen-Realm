@@ -14,7 +14,8 @@ def visual_identity(entity: Entity) -> str:
         return "family_infant"
     if life_stage in {"toddler", "child", "teen", "elder"}:
         return "family_" + life_stage + ("_female" if entity.gender == "female" else "_male")
-    return entity.avatar_id.value
+    from app.domain.models.appearance import adult_base
+    return adult_base(entity) if entity.kind.value == "AGENT" else entity.avatar_id.value
 
 
 def activity_details(world: World, entity: Entity) -> dict:

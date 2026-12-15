@@ -12,6 +12,19 @@ from app.domain.models.structure import Structure, StructureType
 from app.infrastructure.repositories.world_repository import InMemoryWorldRepository
 
 
+def test_admin_restyle_preserves_identity_and_updates_overview():
+    from app.infrastructure.api.v1.entities import change_appearance
+    from app.domain.models.appearance import CharacterAppearance
+    service, _ = _services()
+    actor = service.create(EntityKind.AGENT, "Mira", 5, 5)
+    look = CharacterAppearance(base="female", hair="long", clothing="workwear")
+    change_appearance(actor.id, look, service)
+    row = next(r for r in service.admin_overview() if r["id"] == str(actor.id))
+    assert row["appearance"] == look.model_dump()
+    assert row["visual_avatar"] == "adult_female"
+    assert (actor.name, actor.x, actor.y) == ("Mira", 5, 5)
+
+
 def _services() -> tuple[EntityService, PerceptionService]:
     repository = InMemoryWorldRepository()
     world = WorldGenerator.generate_flat_world(20, 20)

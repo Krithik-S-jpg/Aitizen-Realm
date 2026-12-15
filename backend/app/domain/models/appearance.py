@@ -1,8 +1,4 @@
-"""Versioned appearance recipe for the layered adult character kit.
-
-Separate from gender and legacy avatar identity. None on Entity means use the
-existing complete sprite sheet until the approved layered kit is available.
-"""
+"""Saved adult appearance, independent of gender and legacy sprite IDs."""
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -22,3 +18,14 @@ class CharacterAppearance(BaseModel):
     clothing_color: str = Field(default="#526d61", pattern=r"^#[0-9a-fA-F]{6}$")
     footwear: Literal["boots", "shoes", "sandals"] = "boots"
     facial_hair: Literal["none", "stubble", "beard"] = "none"
+
+
+def adult_base(entity):
+    look = getattr(entity, "appearance", None)
+    if look:
+        return "adult_" + look.base
+    key = entity.avatar_id.value
+    if key in ("adult_male", "adult_female"):
+        return key
+    female = entity.gender == "female" or (entity.gender != "male" and key in {"juniper","scout","herbalist","cook","artisan"})
+    return "adult_female" if female else "adult_male"

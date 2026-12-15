@@ -3,7 +3,8 @@ class_name AdminPanel
 
 ## Full agent administration page built from live backend entity records.
 
-signal create_agent_requested(name: String, x: int, y: int, radius: int, autonomous: bool, avatar_id: String, gender: String, diet: String)
+signal create_agent_requested(name: String, x: int, y: int, radius: int, autonomous: bool, avatar_id: String, gender: String, diet: String, appearance: Dictionary)
+signal restyle_requested(id: String, appearance: Dictionary)
 signal remove_agent_requested(entity_id: String)
 signal refresh_requested()
 signal focus_requested(position: Vector2i)
@@ -18,16 +19,6 @@ signal follow_entity_requested(entity_id: String)
 const CITIZEN_AVATARS: Array[Dictionary] = [
 	{"id": "adult_male", "name": "Male base", "tint": "526d61"},
 	{"id": "adult_female", "name": "Female base", "tint": "70816a"},
-	{"id": "juniper", "name": "Juniper", "tint": "449b8c"},
-	{"id": "rowan", "name": "Rowan (new)", "tint": "448d91"},
-	{"id": "scout", "name": "Aster", "tint": "1fa9ad"},
-	{"id": "builder", "name": "Ember", "tint": "d86835"},
-	{"id": "herbalist", "name": "Fern", "tint": "6f9f45"},
-	{"id": "scholar", "name": "Lumen", "tint": "536bd5"},
-	{"id": "cook", "name": "Rowan", "tint": "b94750"},
-	{"id": "miner", "name": "Saffron", "tint": "d79b22"},
-	{"id": "fisher", "name": "Tide", "tint": "389fd8"},
-	{"id": "artisan", "name": "Violet", "tint": "8556c9"}
 ]
 
 var _list: VBoxContainer
@@ -59,7 +50,12 @@ var _chat_seen: Dictionary = {}
 var _agents: Array = []
 var _selection: Dictionary = {}
 var _page: PanelContainer
-var _avatar_id := "scout"
+const Kit = preload("res://scripts/world/Wardrobe.gd")
+var _avatar_id := "adult_male"
+var _styles := {}
+var _models := []
+var _save_style: Button
+var _editing := ""
 var _avatar_texture: Texture2D
 var _avatar_buttons: Dictionary = {}
 var _creator_content: VBoxContainer
@@ -178,7 +174,7 @@ func _build_page() -> void:
 	creator_shell.add_theme_constant_override("separation", 8)
 	form_panel.add_child(creator_shell)
 	_creator_toggle = Button.new()
-	_creator_toggle.text = "＋  CREATE A CITIZEN"
+	_creator_toggle.text = "＋  CHARACTER STUDIO"
 	_creator_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_creator_toggle.tooltip_text = "Open the appearance and citizen creation controls"
 	_creator_toggle.pressed.connect(_toggle_creator)
@@ -189,7 +185,7 @@ func _build_page() -> void:
 	creator.visible = false
 	creator_shell.add_child(creator)
 	var creator_title := Label.new()
-	creator_title.text = "CREATE A CITIZEN  ·  CHOOSE AN APPEARANCE"
+	creator_title.text = "CHARACTER STUDIO  ·  CHOOSE AN APPEARANCE"
 	creator_title.add_theme_color_override("font_color", Color("72d6bb"))
 	creator.add_child(creator_title)
 	var avatar_row := HFlowContainer.new()
@@ -216,6 +212,7 @@ func _build_page() -> void:
 		portrait.custom_minimum_size = Vector2(72, 70)
 		portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		avatar_column.add_child(portrait)
+		_models.append(portrait)
 		var avatar_button := Button.new()
 		avatar_button.text = str(profile["name"])
 		avatar_button.tooltip_text = "Use the %s appearance" % profile["name"]
@@ -229,6 +226,36 @@ func _build_page() -> void:
 		avatar_button.pressed.connect(func() -> void: _select_avatar(profile_id))
 		avatar_column.add_child(avatar_button)
 		_avatar_buttons[profile_id] = avatar_button
+	var styles := HFlowContainer.new()
+	creator.add_child(styles)
+	for key: String in Kit.OPTIONS.keys()+Kit.COLORS.keys():
+		var style_column := VBoxContainer.new()
+		styles.add_child(style_column)
+		var style_title := Label.new()
+		style_title.text = key.capitalize()
+		style_column.add_child(style_title)
+		if key in Kit.COLORS:
+			var picker := ColorPickerButton.new()
+			picker.edit_alpha = false
+			picker.color = Color(Kit.COLORS[key])
+			picker.custom_minimum_size = Vector2(94,32)
+			picker.color_changed.connect(func(_c): _preview_style())
+			style_column.add_child(picker)
+			_styles[key] = picker
+		else:
+			var choice := OptionButton.new()
+			for value: String in Kit.OPTIONS[key]:
+				choice.add_item(value.capitalize())
+			choice.item_selected.connect(func(_i): _preview_style())
+			style_column.add_child(choice)
+			_styles[key] = choice
+	_save_style = Button.new()
+	creator.add_child(_save_style)
+	_save_style.hide()
+	_save_style.pressed.connect(func():
+		restyle_requested.emit(_editing,_recipe())
+		_save_style.hide())
+	_preview_style()
 	_update_creator_toggle()
 	var form := HFlowContainer.new()
 	form.add_theme_constant_override("separation", 8)
@@ -324,6 +351,10 @@ func _build_page() -> void:
 	var talk := Button.new()
 	talk.text = "Talk to this citizen…"
 	detail_column.add_child(talk)
+	var edit := Button.new()
+	edit.text = "Customize appearance"
+	edit.pressed.connect(_edit_style)
+	detail_column.add_child(edit)
 	talk.pressed.connect(func() -> void: direct_chat.open_citizen(_selection))
 	_chat = AcceptDialog.new()
 	_chat.title = "Citizen conversations · English"
@@ -482,7 +513,7 @@ func _rebuild_table() -> void:
 			continue
 		var item := _table.create_item(tree_root)
 		item.set_metadata(0, entity)
-		var profile := _avatar_profile(str(entity.get("avatar_id", "scout")))
+		var profile := _avatar_profile(str(entity.get("visual_avatar",entity.get("avatar_id","adult_male"))))
 		var unread := 0
 		for message: Dictionary in entity.get("metadata", {}).get("conversation", []):
 			if not _chat_seen.has(str(entity.get("id", "")) + ":" + str(message.get("id", str(message)))):
@@ -511,7 +542,7 @@ func _inspect_selected() -> void:
 		return
 	_selection = item.get_metadata(0)
 	_update_profile_header()
-	var profile := _avatar_profile(str(_selection.get("avatar_id", "scout")))
+	var profile := _avatar_profile(str(_selection.get("visual_avatar",_selection.get("avatar_id","adult_male"))))
 	var lines := PackedStringArray(["Appearance: %s" % profile.get("name", "Aster"), "Position: %s, %s" % [_selection.get("x", 0), _selection.get("y", 0)], "", "CURRENT GOAL", str(_selection.get("goal", "idle")).replace("_", " ").capitalize(), "", "WHY THIS ACTION", str(_selection.get("decision_reason", "No decision explanation reported."))])
 	lines.append("\nCARRIED SUPPLIES")
 	var inventory: Dictionary = _selection.get("inventory", {})
@@ -622,6 +653,9 @@ func _build_profile_shell(detail_scroll: ScrollContainer) -> void:
 func _update_profile_header() -> void:
 	_profile_name.text = str(_selection.get("name", "Citizen"))
 	_profile_portrait.texture = preload("res://scripts/world/CitizenVisuals.gd").portrait(str(_selection.get("visual_avatar", _selection.get("avatar_id", "scout"))))
+	var portrait_atlas := _profile_portrait.texture as AtlasTexture
+	if portrait_atlas:
+		Kit.apply(_profile_portrait,portrait_atlas.atlas,portrait_atlas.region,_selection.get("appearance") if str(_selection.get("visual_avatar","")).begins_with("adult_") else null)
 	# A bust portrait reads better than a miniature full-body game sprite.
 	if _profile_portrait.texture is AtlasTexture:
 		var portrait := _profile_portrait.texture as AtlasTexture
@@ -802,7 +836,8 @@ func _submit_agent() -> void:
 		_autonomous_input.button_pressed,
 		_avatar_id,
 		_gender_input.get_item_text(_gender_input.selected).to_lower(),
-		_diet_input.get_item_text(_diet_input.selected).to_lower()
+		_diet_input.get_item_text(_diet_input.selected).to_lower(),
+		_recipe()
 	)
 	_status.text = "Creating %s with the %s appearance…" % [agent_name, _avatar_profile(_avatar_id).get("name", "Aster")]
 	_creator_content.hide()
@@ -825,7 +860,7 @@ func _update_creator_toggle() -> void:
 	if _creator_toggle == null:
 		return
 	var marker := "−" if _creator_content != null and _creator_content.visible else "＋"
-	_creator_toggle.text = "%s  CREATE A CITIZEN  ·  %s APPEARANCE" % [marker, str(_avatar_profile(_avatar_id).get("name", "Aster")).to_upper()]
+	_creator_toggle.text = "%s  CHARACTER STUDIO  ·  %s APPEARANCE" % [marker, str(_avatar_profile(_avatar_id).get("name", "Aster")).to_upper()]
 
 
 func _avatar_index(profile_id: String) -> int:
@@ -864,3 +899,33 @@ func _style(background: Color, border: Color, radius: int) -> StyleBoxFlat:
 	style.content_margin_right = 14
 	style.content_margin_bottom = 10
 	return style
+
+func _recipe() -> Dictionary:
+	var result := {"base":_avatar_id.trim_prefix("adult_")}
+	for key: String in _styles:
+		var field = _styles[key]
+		result[key] = "#"+field.color.to_html(false) if field is ColorPickerButton else Kit.OPTIONS[key][field.selected]
+	return result
+
+func _preview_style() -> void:
+	for model: TextureRect in _models:
+		var atlas := model.texture as AtlasTexture
+		Kit.apply(model,atlas.atlas,atlas.region,_recipe())
+
+func _edit_style() -> void:
+	if _selection.is_empty():
+		return
+	_editing = str(_selection.id)
+	var look: Dictionary = _selection.get("appearance") if _selection.get("appearance") is Dictionary else {}
+	_select_avatar("adult_"+str(look.get("base","female" if _selection.get("visual_avatar",_selection.get("avatar_id"))=="adult_female" else "male")))
+	for key: String in _styles:
+		if key in Kit.COLORS:
+			_styles[key].color = Color(look.get(key,Kit.COLORS[key]))
+		else:
+			_styles[key].select(maxi(0,Kit.OPTIONS[key].find(look.get(key,""))))
+	_save_style.text = "Save look for "+str(_selection.name)
+	_save_style.show()
+	_creator_content.show()
+	_update_creator_toggle()
+	_preview_style()
+	_creator_toggle.grab_focus()
