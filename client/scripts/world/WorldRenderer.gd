@@ -1054,7 +1054,7 @@ func _draw() -> void:
 	for entity: Dictionary in _ordered_entities:
 		var key := str(entity.get("id", "%s,%s" % [entity.x, entity.y]))
 		var visual: Vector2 = _entity_visual_positions.get(key, Vector2(entity.x, entity.y))
-		var base := _map_vector_to_local(visual) + Vector2(_crowd_offsets.get(key, Vector2.ZERO))
+		var base := _walking_position(key,visual) + Vector2(_crowd_offsets.get(key, Vector2.ZERO))
 		if _is_on_screen(base,180.0):
 			moving.append({"kind":"entity","data":entity,"base":base,"sort_y":(visual.x+visual.y)*tile_height*.5})
 	moving.sort_custom(_sort_ground_objects)
@@ -1086,7 +1086,7 @@ func _paint_depth_item(object: Dictionary) -> void:
 		"mountain": _draw_mountain(Vector2i(object.data.x,object.data.y),object.base,0.8)
 		"resource": _draw_depth_resource(object.data)
 		"structure": _draw_structure(object.base, object.data)
-		"entity": _draw_depth_entity(object.data)
+		"entity": _draw_depth_entity(object.data,object.base)
 		"entrance": _interior_prop("entrance", object.base+Vector2(0,9),73)
 
 
@@ -1145,6 +1145,11 @@ func _sync_depth_items(objects: Array[Dictionary]) -> void:
 
 
 func _sort_ground_objects(a: Dictionary, b: Dictionary) -> bool:
+	# The raised ground is a second terrain pass. Finish its faces and tops
+	# before merging actors with trees, buildings and mountain silhouettes.
+	var ground: bool = a.get("kind","") == "terrace"
+	if ground != (b.get("kind","") == "terrace"):
+		return ground
 	var a_depth := float(a.get("sort_y",a.base.y))
 	var b_depth := float(b.get("sort_y",b.base.y))
 	if not is_equal_approx(a_depth, b_depth):
@@ -1196,7 +1201,7 @@ func _draw_depth_resource(resource: Dictionary) -> void:
 		"carcass":
 			_draw_carcass(resource_local, float(resource.get("quantity", 0)), str(resource.get("visual_state", "fresh")))
 
-func _draw_depth_entity(entity: Dictionary) -> void:
+func _draw_depth_entity(entity: Dictionary, foot: Vector2) -> void:
 	if bool(entity.get("metadata", {}).get("marine", false)) or entity.get("metadata", {}).get("in_cave", false) or entity.get("metadata", {}).get("cave_animal", false):
 		return
 	var entity_position := Vector2i(int(entity["x"]), int(entity["y"]))
@@ -1210,7 +1215,7 @@ func _draw_depth_entity(entity: Dictionary) -> void:
 		elif str(entity.get("kind", "agent")).to_lower() == "animal":
 			_draw_animal(_map_vector_to_local(visual), entity)
 		else:
-			_draw_agent(_map_vector_to_local(visual) + Vector2(_crowd_offsets.get(key, Vector2.ZERO)), entity)
+			_draw_agent(foot, entity)
 
 
 func _draw_tile(coordinate: Vector2i, tile_data: Dictionary, center: Vector2) -> void:
@@ -2201,7 +2206,6 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 	var weather_shiver := sin(_visual_seconds * 19.0 + tile_center.y) * 0.75 if _temperature_c < 3.0 else 0.0
 	var base := tile_center + Vector2(weather_shiver, 3 + bob)
 	var is_player: bool = "player" in entity.get("tags", [])
-	var accent := Color("5de4c1") if is_player else Color("e0b868")
 	# The source sprite supplies the character; code adds only world-space feedback.
 	NaturalDetails.shadow(_canvas(),tile_center,13,_draw_detail_level)
 	var facing := float(_entity_facing.get(entity_key, 1.0))
@@ -2260,7 +2264,6 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 		_canvas().draw_circle(base + Vector2(15, -54 + pulse), 9, Color("173b46"))
 		_canvas().draw_string(ThemeDB.fallback_font, base + Vector2(10, -50 + pulse), "?" if teaching else "+", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("94e5c0"))
 	if is_player:
-		_canvas().draw_arc(base + Vector2(0, -12), 18.0, 0.0, TAU, 28, Color(accent, 0.72), 1.6)
 		_canvas().draw_string(ThemeDB.fallback_font, base + Vector2(-42, -76), str(entity.get("name", "AITIZEN")), HORIZONTAL_ALIGNMENT_CENTER, 84, 10, Color("e8f6f1"))
 	if working:
 		_draw_work_feedback(entity, action, phase)
@@ -2358,6 +2361,19 @@ func _draw_work_feedback(entity: Dictionary, action: String, phase: float) -> vo
 		age /= .35
 		var offset := Vector2((float(index) - 1.5) * age * 13.0, -sin(age * PI) * 15.0)
 		_canvas().draw_circle(origin + Vector2(0, -8) + offset, 1.6 - age * 0.7, Color(tint, (1.0 - age) * 0.85))
+
+
+func _walking_position(key: String, at: Vector2) -> Vector2:
+	# On a diagonal, bilinear sampling pulls in the two unvisited corners.
+	# Follow the actual step endpoints so a neighbouring ravine cannot sink feet.
+	if not is_equal_approx(at.x,roundf(at.x)) and not is_equal_approx(at.y,roundf(at.y)):
+		var start: Vector2 = _entity_segment_starts.get(key,at)
+		var end: Vector2 = _entity_target_positions.get(key,at)
+		var step := end-start
+		if step.length_squared() > .00001:
+			var progress := clampf((at-start).dot(step)/step.length_squared(),0,1)
+			return _map_vector_to_local(start).lerp(_map_vector_to_local(end),progress)
+	return _map_vector_to_local(at)
 
 
 func _map_vector_to_local(map_position: Vector2) -> Vector2:
