@@ -21,6 +21,26 @@ PORTAL_JS = r"""
  const form=document.querySelector('form[action="/account/customize"]');
  if(form){const img=document.querySelector('#studio-image'),name=document.querySelector('#studio-name');
  const sources=new Map();
+ const faces=new Map();
+ function express(node,closed){
+  const f=faces.get(node);
+  if(!f)return;
+  const {ctx,original,w,h}=f;
+  ctx.putImageData(original,0,0,0,0,w,Math.ceil(h*.15));
+  const x=w*.55,y=h*.074;
+  ctx.strokeStyle='#51392b';ctx.lineWidth=1.3;
+  if(closed){
+   ctx.fillStyle='#ab8061';ctx.fillRect(x-4,y-2,8,3);
+   ctx.beginPath();ctx.moveTo(x-3,y);ctx.lineTo(x+3,y);ctx.stroke();
+  }
+  const mood=node.dataset.mood||0;
+  ctx.beginPath();ctx.moveTo(x-2,h*.108);ctx.quadraticCurveTo(x+1,h*.108+Number(mood),x+4,h*.108);ctx.stroke();
+ }
+ setInterval(()=>{
+  if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  faces.forEach((f,n)=>{if(f.ctx.canvas.getBoundingClientRect().bottom>0)express(n,true);});
+  setTimeout(()=>faces.forEach((f,n)=>express(n,false)),125);
+ },4100);
  function paint(node,base,v){
   if(!node)return;
   const src='/account/portrait/'+base;
@@ -36,8 +56,19 @@ PORTAL_JS = r"""
    const rgb=hex=>hex.slice(1).match(/../g).map(n=>parseInt(n,16));
    const hair=rgb(v.hair_color),cloth=rgb(v.clothing_color);
    for(let i=0;i<d.length;i+=4){
-    if(!d[i+3])continue;
+
     const x=(i/4%w)/w-.52,y=Math.floor(i/4/w)/h,L=Math.min(1.7,Math.max(.23,(d[i]*.3+d[i+1]*.59+d[i+2]*.11)/109));
+    const strand=x+.037+.022*Math.sin(y*14)+.006*Math.sin(y*42)+.003*Math.sin(y*77);
+    const tail=v.hair=='long'?.295:v.hair=='tied'?.218:0;
+    if(y>.03&&y<tail&&x<-.04&&Math.abs(strand)<(v.hair=='long'?.035:.019)*Math.min(1,(y-.03)*22,(tail-y)*10)){
+     for(let k=0;k<3;k++)d[i+k]=hair[k]*(.75+.3*Math.cos(strand*95)+.18*Math.sin(strand*712+y*30));
+     d[i+3]=255;continue;
+    }
+    if(v.clothing=='dress'&&y>.47&&y<.76&&Math.abs(x+.025)<.105+(y-.47)*.3){
+     for(let k=0;k<3;k++)d[i+k]=cloth[k]*(.8+.13*Math.sin(x*79+y*5)+.08*Math.cos(x*133-y*9));
+     d[i+3]=255;continue;
+    }
+    if(!d[i+3])continue;
     let c=null;
     if(v.hair!='bald'&&(y<(v.hair=='cropped'?.036:.061)||(x<-.045&&y<(v.hair=='long'?.31:v.hair=='tied'?.21:.11))))c=hair;
     else if(y<.16||(d[i]>d[i+1]*1.18&&d[i+1]>d[i+2]*1.1&&Math.abs(x)>.14&&y<.55)){
@@ -58,6 +89,7 @@ PORTAL_JS = r"""
    if(node.id==='studio-image'){cv.style.width='112px';cv.style.height='auto';}
    if(node.preview)node.preview.remove();
    node.hidden=true;node.style.display='none';node.after(cv);node.preview=cv;
+   faces.set(node,{ctx,original:pixels,w,h});express(node,false);
   };
   if(pic.naturalWidth)draw();else pic.addEventListener('load',draw,{once:true});
  }
@@ -67,7 +99,7 @@ PORTAL_JS = r"""
  const chat=document.querySelector('.compose');if(chat)chat.addEventListener('submit',()=>{const b=chat.querySelector('button');b.disabled=true;b.textContent='Waiting for reply…';});
  let pending=false;
  const poll=async()=>{if(document.hidden||pending)return;pending=true;try{const r=await fetch('/account/status?details=1',{credentials:'same-origin',cache:'no-store'});if(r.status===401){document.querySelector('#live-status').textContent='Session expired · sign in again';return;}if(!r.ok)throw Error();const d=await r.json();document.querySelector('#live-status').textContent=d.status;
- if(d.citizen){const c=d.citizen,p=document.querySelector('.citizen-portrait');if(p){if(c.appearance){const key=JSON.stringify([c.avatar,c.appearance]);if(p.dataset.render!==key)paint(p,c.avatar,c.appearance);}else if(!p.dataset.render)p.src='/account/portrait/'+encodeURIComponent(c.avatar);p.alt=c.name;}document.querySelector('.hero h1').textContent=c.name;
+ if(d.citizen){const c=d.citizen,p=document.querySelector('.citizen-portrait');if(p){p.dataset.mood=c.needs&&(c.needs.energy<30||c.needs.hunger>65||c.needs.health<50)?-3:2;express(p,false);if(c.appearance){const key=JSON.stringify([c.avatar,c.appearance]);if(p.dataset.render!==key)paint(p,c.avatar,c.appearance);}else if(!p.dataset.render)p.src='/account/portrait/'+encodeURIComponent(c.avatar);p.alt=c.name;}document.querySelector('.hero h1').textContent=c.name;
  const metrics=document.querySelectorAll('.metric strong');if(metrics.length===4){metrics[1].textContent=c.name;metrics[2].textContent=c.activity;metrics[3].textContent=c.memories;}
  for(const [key,value] of Object.entries(c.needs)){const n=document.querySelector('[data-need="'+key+'"]');if(!n)continue;n.querySelector('label span').textContent=Math.round(value)+'/100';n.querySelector('[role="meter"]').setAttribute('aria-valuenow',value);const fill=n.querySelector('.fill');fill.style.width=value+'%';const risk=(key==='hunger'||key==='thirst')?value:100-value;fill.classList.toggle('warning',risk>=50&&risk<75);fill.classList.toggle('danger',risk>=75);}}
  let n=document.querySelector('#availability-note');if(!n){n=document.createElement('div');n.id='availability-note';n.className='connection-note';document.querySelector('.hero-copy').append(n);}n.textContent=d.joined?'Updated just now':d.accepting?'The world is open. Refresh to join.':d.loaded?'World loaded · new players are not being accepted yet.':'Waiting for the administrator to load a world.';if(d.accepting&&!document.querySelector('form[action="/account/join"]')&&!d.joined){const a=document.createElement('a');a.href='/account';a.className='quiet';a.textContent='World ready · refresh';n.append(' ',a);}}catch(e){document.querySelector('#live-status').textContent='Reconnecting…';}finally{pending=false;}};

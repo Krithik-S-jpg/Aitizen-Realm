@@ -1,0 +1,1298 @@
+{
+	"adult_female_actions_v1.png:0:10": [
+		104.0,
+		4,
+		94.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:0:1063": [
+		86.0,
+		7,
+		50.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:0:218": [
+		86.0,
+		2,
+		85.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:0:634": [
+		108.0,
+		35,
+		72.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:0:862": [
+		73.0,
+		6,
+		71.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:1097:10": [
+		105.0,
+		1,
+		97.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:1097:1063": [
+		86.0,
+		1,
+		50.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:1097:218": [
+		87.0,
+		3,
+		87.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:1097:634": [
+		93.0,
+		30,
+		57.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:1097:862": [
+		75.0,
+		8,
+		73.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:157:10": [
+		106.0,
+		9,
+		95.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:157:1063": [
+		92.0,
+		22,
+		56.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:157:218": [
+		86.0,
+		1,
+		87.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:157:634": [
+		102.0,
+		27,
+		66.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:157:862": [
+		72.0,
+		3,
+		72.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:314:10": [
+		103.0,
+		4,
+		96.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:314:1063": [
+		95.0,
+		36,
+		59.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:314:218": [
+		86.0,
+		1,
+		87.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:314:634": [
+		84.0,
+		10,
+		48.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:314:862": [
+		71.0,
+		1,
+		73.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:470:10": [
+		105.0,
+		2,
+		98.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:470:1063": [
+		96.0,
+		42,
+		60.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:470:218": [
+		88.0,
+		2,
+		87.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:470:634": [
+		73.0,
+		0,
+		37.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:470:862": [
+		73.0,
+		6,
+		73.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:627:10": [
+		99.0,
+		12,
+		91.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:627:1063": [
+		90.0,
+		20,
+		54.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:627:218": [
+		88.0,
+		4,
+		88.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:627:634": [
+		99.0,
+		35,
+		63.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:627:862": [
+		74.0,
+		7,
+		73.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:784:10": [
+		104.0,
+		12,
+		96.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:784:1063": [
+		91.0,
+		14,
+		55.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:784:218": [
+		87.0,
+		5,
+		88.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:784:634": [
+		102.0,
+		46,
+		66.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:784:862": [
+		74.0,
+		8,
+		72.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:941:10": [
+		103.0,
+		6,
+		98.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:941:1063": [
+		87.0,
+		2,
+		51.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:941:218": [
+		88.0,
+		7,
+		88.0,
+		196,
+		false,
+		false,
+		false
+	],
+	"adult_female_actions_v1.png:941:634": [
+		105.0,
+		44,
+		69.72,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_actions_v1.png:941:862": [
+		75.0,
+		10,
+		72.0,
+		196,
+		false,
+		true,
+		false
+	],
+	"adult_female_directional_v1.png:0:0": [
+		156.0,
+		9,
+		153.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:0:222": [
+		153.0,
+		8,
+		148.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:0:444": [
+		134.0,
+		4,
+		115.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:0:665": [
+		151.0,
+		8,
+		132.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:1109:0": [
+		152.0,
+		8,
+		152.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:1109:222": [
+		157.0,
+		8,
+		154.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:1109:444": [
+		139.0,
+		4,
+		120.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:1109:665": [
+		155.0,
+		8,
+		136.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:1331:0": [
+		150.0,
+		8,
+		151.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:1331:222": [
+		157.0,
+		8,
+		153.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:1331:444": [
+		139.0,
+		3,
+		120.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:1331:665": [
+		156.0,
+		8,
+		137.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:1552:0": [
+		151.0,
+		8,
+		152.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:1552:222": [
+		158.0,
+		8,
+		154.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:1552:444": [
+		140.0,
+		3,
+		121.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:1552:665": [
+		155.0,
+		8,
+		136.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:222:0": [
+		156.0,
+		9,
+		151.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:222:222": [
+		156.0,
+		8,
+		154.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:222:444": [
+		137.0,
+		3,
+		118.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:222:665": [
+		154.0,
+		8,
+		135.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:444:0": [
+		156.0,
+		8,
+		152.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:444:222": [
+		156.0,
+		8,
+		154.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:444:444": [
+		139.0,
+		3,
+		120.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:444:665": [
+		154.0,
+		9,
+		135.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:665:0": [
+		155.0,
+		8,
+		155.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:665:222": [
+		157.0,
+		8,
+		153.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:665:444": [
+		141.0,
+		4,
+		122.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:665:665": [
+		156.0,
+		8,
+		137.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:887:0": [
+		154.0,
+		8,
+		156.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:887:222": [
+		157.0,
+		8,
+		154.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_female_directional_v1.png:887:444": [
+		140.0,
+		3,
+		121.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_female_directional_v1.png:887:665": [
+		156.0,
+		8,
+		137.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_actions_v1.png:0:1077": [
+		87.0,
+		1,
+		48.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:0:242": [
+		81.0,
+		1,
+		79.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:0:699": [
+		86.0,
+		25,
+		47.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:0:7": [
+		110.0,
+		5,
+		95.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:0:900": [
+		79.0,
+		5,
+		79.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:1097:1077": [
+		85.0,
+		1,
+		46.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:1097:242": [
+		82.0,
+		2,
+		84.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:1097:699": [
+		89.0,
+		25,
+		50.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:1097:7": [
+		109.0,
+		3,
+		97.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:1097:900": [
+		81.0,
+		11,
+		80.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:157:1077": [
+		91.0,
+		12,
+		52.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:157:242": [
+		81.0,
+		1,
+		81.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:157:699": [
+		85.0,
+		24,
+		46.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:157:7": [
+		111.0,
+		10,
+		92.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:157:900": [
+		79.0,
+		5,
+		79.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:314:1077": [
+		93.0,
+		19,
+		54.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:314:242": [
+		81.0,
+		1,
+		83.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:314:699": [
+		81.0,
+		19,
+		42.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:314:7": [
+		110.0,
+		4,
+		96.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:314:900": [
+		79.0,
+		2,
+		82.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:470:1077": [
+		94.0,
+		26,
+		55.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:470:242": [
+		83.0,
+		0,
+		85.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:470:699": [
+		49.0,
+		2,
+		10.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:470:7": [
+		110.0,
+		1,
+		96.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:470:900": [
+		79.0,
+		1,
+		82.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:627:1077": [
+		89.0,
+		18,
+		50.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:627:242": [
+		82.0,
+		1,
+		82.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:627:699": [
+		101.0,
+		34,
+		62.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:627:7": [
+		109.0,
+		9,
+		96.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:627:900": [
+		80.0,
+		6,
+		80.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:784:1077": [
+		85.0,
+		11,
+		46.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:784:242": [
+		82.0,
+		2,
+		82.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:784:699": [
+		103.0,
+		45,
+		64.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:784:7": [
+		110.0,
+		10,
+		97.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:784:900": [
+		80.0,
+		11,
+		79.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:941:1077": [
+		85.0,
+		1,
+		46.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:941:242": [
+		82.0,
+		2,
+		82.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:941:699": [
+		98.0,
+		35,
+		59.48,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_actions_v1.png:941:7": [
+		109.0,
+		10,
+		93.0,
+		214,
+		false,
+		false,
+		false
+	],
+	"adult_male_actions_v1.png:941:900": [
+		81.0,
+		11,
+		79.0,
+		214,
+		false,
+		true,
+		false
+	],
+	"adult_male_directional_v1.png:0:0": [
+		153.0,
+		9,
+		149.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:0:222": [
+		155.0,
+		10,
+		145.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:0:449": [
+		147.0,
+		4,
+		128.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:0:665": [
+		153.0,
+		11,
+		134.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:1109:0": [
+		147.0,
+		10,
+		141.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:1109:222": [
+		148.0,
+		11,
+		139.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:1109:449": [
+		132.0,
+		4,
+		113.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:1109:668": [
+		147.0,
+		9,
+		128.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:1331:0": [
+		145.0,
+		10,
+		139.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:1331:222": [
+		147.0,
+		11,
+		136.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:1331:449": [
+		126.0,
+		5,
+		107.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:1331:665": [
+		145.0,
+		12,
+		126.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:1552:0": [
+		143.0,
+		10,
+		140.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:1552:222": [
+		147.0,
+		11,
+		136.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:1552:449": [
+		123.0,
+		5,
+		104.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:1552:665": [
+		142.0,
+		12,
+		123.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:222:0": [
+		156.0,
+		9,
+		150.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:222:222": [
+		155.0,
+		11,
+		142.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:222:448": [
+		146.0,
+		5,
+		127.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:222:665": [
+		151.0,
+		11,
+		132.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:444:0": [
+		153.0,
+		9,
+		149.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:444:222": [
+		154.0,
+		11,
+		145.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:444:444": [
+		143.0,
+		9,
+		124.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:444:665": [
+		148.0,
+		11,
+		129.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:665:0": [
+		153.0,
+		9,
+		150.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:665:222": [
+		153.0,
+		11,
+		145.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:665:444": [
+		142.0,
+		10,
+		123.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:665:665": [
+		147.0,
+		12,
+		128.13,
+		222,
+		true,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:887:0": [
+		150.0,
+		9,
+		148.0,
+		222,
+		false,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:887:222": [
+		153.0,
+		11,
+		142.0,
+		222,
+		true,
+		false,
+		false
+	],
+	"adult_male_directional_v1.png:887:449": [
+		137.0,
+		5,
+		118.215,
+		221,
+		false,
+		false,
+		true
+	],
+	"adult_male_directional_v1.png:887:665": [
+		147.0,
+		12,
+		128.13,
+		222,
+		true,
+		false,
+		true
+	]
+}

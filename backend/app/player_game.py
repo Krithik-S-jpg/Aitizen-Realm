@@ -5,7 +5,7 @@ from starlette.responses import JSONResponse
 # Explicit visual fields: never forward arbitrary citizen metadata or private chats.
 VISUAL = set('id name kind x y avatar_id visual_avatar life_stage gender action action_progress action_target route route_status cargo_transfer indoors sleep_home_position travel_mode underwater care_animation teaching_animation carried_by infant_carried_by carrying_infant carrying_casualty carried_avatar'.split())
 METADATA = set('species state in_cave cave_id cave_position cave_animal cave_prepared anchored home marine altitude'.split())
-VISUAL.add('appearance')
+VISUAL.update(('appearance','profession'))
 
 
 def entity_view(entity, world, own):
@@ -14,6 +14,8 @@ def entity_view(entity, world, own):
     result = {key: value for key, value in full.items() if key in VISUAL}
     result['metadata'] = {key: value for key, value in entity.metadata.items() if key in METADATA}
     result['tags'] = ['player'] if entity.id == own.id else []
+    items = (full.get('inventory') or {}).get('items', {})
+    result['visible_gear'] = next((k for k in ('stone_pickaxe','stone_axe','basket') if items.get(k,0)>=1), '')
     if entity.id == own.id:
         for key in ('needs', 'inventory', 'goal', 'decision_reason', 'oxygen', 'depth', 'ai_mode'):
             result[key] = full.get(key)

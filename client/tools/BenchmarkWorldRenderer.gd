@@ -39,7 +39,9 @@ func _run() -> void:
 		entities.append({
 			"id": "entity-%d" % index,
 			"kind": "animal" if index % 2 == 0 else "agent",
-			"avatar_id": WorldRenderer.CITIZEN_AVATAR_ORDER[(index / 2) % 8],
+			"avatar_id": "adult_female" if index%4==1 else "adult_male",
+			"appearance":{"hair":"long","clothing":"dress" if index%4==1 else "workwear"},
+			"profession":"builder","visible_gear":"basket",
 			"x": 6 + index % 12,
 			"y": 6 + index / 12,
 			"action": "wander",

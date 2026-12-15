@@ -2118,7 +2118,7 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 		if CitizenVisuals.has_native_action(carrier_avatar, "carry_infant"):
 			_draw_agent_sprite(Vector2.ZERO, "carry_infant" if walking else "cradle", _visual_seconds, carrier_avatar)
 		else:
-			_draw_agent_sprite(Vector2.ZERO, "move" if walking else "idle", _visual_seconds, carrier_avatar)
+			_draw_agent_sprite(Vector2.ZERO, "move" if walking else "idle", _visual_seconds, carrier_avatar, entity)
 			_draw_agent_sprite(Vector2(9, -24), "idle", _visual_seconds, "family_infant")
 		_canvas().draw_set_transform(Vector2.ZERO)
 		return
@@ -2235,7 +2235,7 @@ func _draw_agent(tile_center: Vector2, entity: Dictionary) -> void:
 			if not carrying_wood and elapsed < .24 and CitizenVisuals.has_native_action(avatar, "turn"):
 				pose = "turn"
 				phase = clampf(elapsed / .24 if back else 1.0 - elapsed / .24, 0, .999)
-		_draw_agent_sprite(Vector2.ZERO, pose, phase, avatar, entity.get("appearance"))
+		_draw_agent_sprite(Vector2.ZERO, pose, phase, avatar, entity)
 	if not seasonal_work.is_empty():
 		preload("res://scripts/world/SeasonalVisuals.gd").work(_canvas(),seasonal_work,phase,_draw_detail_level)
 	if travel_mode == "swim":
@@ -2290,7 +2290,7 @@ func _draw_rescue_pair(center: Vector2, entity: Dictionary, towing: bool) -> voi
 	if towing and not CitizenVisuals.has_native_action(avatar, "swim") and _swim_texture != null:
 		_water_asset(_swim_texture, int(_visual_seconds * 8) % 6, int(CITIZEN_AQUATIC_ROWS.get(avatar, 0)), 6, 8, Vector2(-15, -31), Vector2(100, 100))
 	else:
-		_draw_agent_sprite(Vector2.ZERO, "swim" if towing else "move" if moving else "idle", cycle * 0.16, avatar)
+		_draw_agent_sprite(Vector2.ZERO, "swim" if towing else "move" if moving else "idle", cycle * 0.16, avatar, entity)
 	var passenger_offset := Vector2(-29, -12) if towing else Vector2(9, -18)
 	_canvas().draw_set_transform(center + Vector2(passenger_offset.x * facing, passenger_offset.y + lift), sin(cycle * PI * .5) * .04, Vector2(facing * .72, .72))
 	_draw_agent_sprite(Vector2.ZERO, "sleep", 0, str(entity.get("carried_avatar", "scout")))
@@ -2383,7 +2383,7 @@ func _speech_bubble_style() -> StyleBoxFlat:
 		_speech_style.set_corner_radius_all(7)
 	return _speech_style
 
-func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id := "scout", look: Variant = null) -> void:
+func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id := "scout", person: Dictionary = {}) -> void:
 	var identity_frames := CitizenVisuals.action_frames(avatar_id, action)
 	if not identity_frames.is_empty():
 		var cycle := 0.8 if action in ["move", "move_back", "carry", "carry_back", "walk", "run"] else 2.4 if action in ["sleep", "rest", "idle"] else 1.2
@@ -2396,8 +2396,15 @@ func _draw_agent_sprite(base: Vector2, action: String, phase: float, avatar_id :
 		var sprite_size := source.size * ratio * Vector2(1,breath)
 		var destination := Rect2(base + Vector2(float(frame[4])*ratio, -sprite_size.y), sprite_size)
 		var sheet := CitizenVisuals.texture(avatar_id, action)
-		if look is Dictionary and avatar_id.begins_with("adult_"):
-			preload("res://scripts/world/Wardrobe.gd").apply(_canvas(),sheet,source,look)
+		if avatar_id.begins_with("adult_") and not person.is_empty():
+			var look: Dictionary = person.appearance if person.get("appearance") is Dictionary else {"base":avatar_id}
+			var gear := str(person.get("visible_gear",""))
+			if gear.is_empty() and person.get("inventory") is Dictionary:
+				for item in ["stone_pickaxe","stone_axe","basket"]:
+					if person.inventory.get("items",{}).get(item,0)>=1:
+						gear = item
+						break
+			preload("res://scripts/world/Wardrobe.gd").apply(_canvas(),sheet,source,look,_season,str(person.get("profession","")).to_lower(),gear)
 		_canvas().draw_texture_rect_region(sheet, destination, source)
 		return
 	var resolved_avatar := avatar_id if avatar_id in CITIZEN_AVATAR_ORDER else "scout"
