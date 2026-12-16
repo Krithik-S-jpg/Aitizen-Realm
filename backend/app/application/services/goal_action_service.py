@@ -141,6 +141,8 @@ class GoalActionService:
             entity.skills[skill] = min(
                 100.0, entity.skills.get(skill, 0.0) + experience
             )
+            from .human_life import experience as record_experience
+            record_experience(world, entity, skill, tick, succeeded)
         outcome = "completed" if succeeded else "failed"
         recent = entity.metadata.setdefault("recent_actions", [])
         recent.append(

@@ -10,6 +10,20 @@ def journal(world, actor):
     if not person:
         return parts[0] + '<p>The journal opens at the next dawn.</p></section>'
     parts.append(f'<h2>{esc(actor.name)} · {esc(person.get("mood", "settling in").title())}</h2>')
+    if person.get("character"):
+        parts.append('<h3>Personality</h3>')
+        for trait, score in person["character"].items():
+            parts.append(f'<p>{esc(trait.title())} <meter min="0" max="100" value="{int(score)}"></meter> {int(score)}/100</p>')
+    course = person.get("course")
+    if course:
+        progress = "Completed" if course.get("qualified") else (
+            f'{min(3,course["lessons"])}/3 lessons · {min(2,course["practice"])}/2 practice tasks')
+        parts.append(f'<h3>Apprenticeship</h3><p>{esc(course["skill"].title())} with {esc(course["mentor"])} · {progress}</p>')
+    if person.get("biography"):
+        parts.append('<details><summary>Life story</summary><ol>')
+        for day, note in reversed(person["biography"]):
+            parts.append(f'<li>Day {int(day)} · {esc(note)}</li>')
+        parts.append('</ol></details>')
     ambition = actor.metadata.get("ambition")
     if ambition:
         parts.append(f'<p>{esc(ambition["title"])} · {ambition["progress"]:g} / {ambition["target"]:g}</p>')
@@ -24,8 +38,16 @@ def journal(world, actor):
     village = state.get("villages", {}).get(str(actor.group_id))
     if village:
         parts.append(f'<h3>{esc(village["name"])}</h3><p>Home territory · {village["radius"]} tiles around ({village["x"]}, {village["y"]})</p>')
+        council = village.get("council")
+        if council:
+            parts.append(f'<h3>Village council</h3><p>Leader · {esc(council["name"])} · Next election on day {council["until"]}</p>'
+                         f'<p>{esc(council["policy"])} · {council["votes"]} of {council["total"]} votes</p>')
+        if village.get("knowledge"):
+            parts.append('<p>Local discoveries · '+esc(", ".join(village["knowledge"]).replace("_"," "))+'</p>')
+        for partner in village.get("partners", {}).values():
+            parts.append(f'<p>{esc(partner["name"])} · {partner["count"]} trades · Last received {esc(partner["received"])}</p>')
         if "food" in village:
-            parts.append(f'<p>Food reserves · {village["food"]:g} / {village["target"]:g}</p>')
+            parts.append(f'<p>Food reserves · {village["food"]:.1f} / {village["target"]:g}</p>')
         if village.get("tradition"):
             parts.append('<p>Harvest reserve · one extra unit per resident</p>')
     frames = getattr(world, "ecology", {}).get("census", [])

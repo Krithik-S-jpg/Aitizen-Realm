@@ -82,6 +82,10 @@ def witness(world, event, group):
             person = state.setdefault("people", {}).setdefault(str(actor.id), {})
             react(person, report, day)
             if kind in {"crop_loss","wildfire","landslide","quake","eruption"}:
+                from .human_life import profile, change
+                if person.get("shock_day") != day:
+                    change(profile(world,actor),"courage",-6)
+                    person["shock_day"]=day
                 person["scar"] = dict(x=x, y=y, kind=kind, until=day+6)
 
 
@@ -148,6 +152,7 @@ def dawn(world, tick, day):
         return
     state["day"] = day
     people = state.setdefault("people", {})
+    from .civic_life import council, PLANS
     villages = state.setdefault("villages", {})
     for stale in villages.keys() - world.groups.keys():
         del villages[stale]
@@ -163,10 +168,13 @@ def dawn(world, tick, day):
         village.update(name=group.name, x=group.home_x, y=group.home_y,
                        radius=min(12, 4+len(group.member_ids)), shortage=shortage,
                        target=group.reserve_target)
+        council(world, group, village, day)
     for key, actor in world.entities.items():
         if not actor.active or actor.kind != EntityKind.AGENT:
             continue
         person = people.setdefault(key, {})
+        from .human_life import daily
+        daily(world,actor,tick)
         if "dream" not in person:
             parent = next((world.entities[p] for p in actor.metadata.get("parent_ids", [])
                            if p in world.entities), None)
@@ -183,6 +191,9 @@ def dawn(world, tick, day):
             person["achievements"] = person.get("achievements", 0)+1
             number = history(state, day, actor.name+" completed a goal — "+ambition["title"])
             remember(person, day, "I did it! "+ambition["title"], number)
+            from .human_life import milestone, change
+            milestone(person,tick,"Achieved my goal · "+ambition["title"])
+            change(person,"confidence",5)
             actor.metadata.pop("ambition")
             actor.metadata["next_ambition"] = person["dream"]
             person["proud_day"] = day
@@ -208,6 +219,8 @@ def dawn(world, tick, day):
             mood = "proud"
         elif village.get("tradition") and day % 3 == 0:
             mood, work, plan = "protective", "gather", "Restock the harvest reserve"
+        elif adult(actor) and village.get("council") and (actor.id.int + day) % 2 == 0:
+            work, plan = PLANS[village["council"]["policy"]]
         elif not actor.group_id and adult(actor):
             homes = [v for v in villages.values() if not v["shortage"] and
                      actor.distance_squared_to(v["x"], v["y"]) <= (v["radius"]+8)**2]

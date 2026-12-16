@@ -199,6 +199,8 @@ class DecisionService:
             options.sort(key=lambda candidate: -candidate.score)
         from .legacies import weigh
         weigh(world, entity, options)
+        from .human_life import preferences
+        preferences(world,entity,options)
         from app.core.config import settings
         mode = entity.metadata.get("ai_mode", "local_llm" if settings.LLM_CITIZEN_ID == str(entity.id) else "utility")
         from app.application.services.ai_provider import model_for
@@ -465,6 +467,8 @@ class DecisionService:
         if (
             needs is None
             or threats
+            # Finish a supply trip even if warming up makes sleep possible again.
+            or (active and active[0].goal_type in (GoalType.SATISFY_HUNGER, GoalType.SATISFY_THIRST))
             or needs.hunger >= 82
             or needs.thirst >= 82
             or needs.health < 40
@@ -1484,6 +1488,12 @@ class DecisionService:
                 (record.x - 1, record.y),
                 (record.x, record.y + 1),
                 (record.x, record.y - 1),
+                # Drinking accepts diagonal banks too, even when buildings
+                # or trees block the four cardinal approaches.
+                (record.x - 1, record.y - 1),
+                (record.x + 1, record.y - 1),
+                (record.x - 1, record.y + 1),
+                (record.x + 1, record.y + 1),
             ):
                 known = knowledge.tiles.get(f"{x},{y}")
                 if (

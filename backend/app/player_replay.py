@@ -8,7 +8,8 @@ def replay(world):
     if not frames:
         return ""
     events = getattr(world, "legacies", {}).get("history", [])[-96:]
-    data = dict(frames=frames, events=[[e["day"], e["text"]] for e in events],
+    data = dict(frames=frames, villages=world.ecology.get("village_census", [])[-32:],
+                events=[[e["day"], e["text"], e.get("id"), e.get("cause")] for e in events],
                 width=max(1, getattr(world, "width", 0) or 0),
                 height=max(1, getattr(world, "height", 0) or 0))
     return '<section class="panel" id="realm-replay" data-record="'+escape(json.dumps(data,separators=(",",":")))+'">'+r"""
@@ -34,6 +35,10 @@ def replay(world):
 <button class="quiet" type="button">Next</button>
 <button class="quiet" type="button">Latest</button>
 </div>
+<p><label>Compare with <select id="atlas-base"><option value="">Previous record</option></select></label></p>
+<p id="atlas-report" aria-live="polite"></p>
+<details><summary>Village profiles</summary><div id="atlas-villages"></div></details>
+<h3>Recorded events</h3>
 <div class="news"></div>
 <small class="muted">Daily samples · 8 × 8 tiles per region · playback leaves the live world running.</small>
 </section>"""
@@ -43,7 +48,53 @@ SCRIPT = r"""
 (()=>{
  const root=document.getElementById('realm-replay');
  if(!root)return;
- const {frames,events,width,height}=JSON.parse(root.dataset.record);
+ const {frames,events,villages,width,height}=JSON.parse(root.dataset.record);
+ const byId=new Map(events.filter(e=>e[2]!=null).map(e=>[e[2],e]));
+ const profiles=new Map(villages.map(([d,n,rows])=>[d,{n,rows}]));
+ const base=root.querySelector('#atlas-base'),report=root.querySelector('#atlas-report');
+ const settlements=root.querySelector('#atlas-villages');
+ frames.forEach(([d],i)=>base.add(new Option('Day '+d,i)));
+ function append(parent,tag,text){
+   const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+ }
+ function describe(i){
+   const [d,,p,b]=frames[i],j=base.value===''?i-1:Number(base.value);
+   const signed=n=>n>0?'+'+n:String(n);
+   if(j<0||i===j)report.textContent=j<0?'First available census.':'Select a different day to compare.';
+   else{
+     const [start,,pop,built]=frames[j];
+     report.textContent='Day '+start+' → '+d+' · Residents '+signed(p-pop)+' · Structures '+signed(b-built);
+   }
+   settlements.replaceChildren();
+   const sample=profiles.get(d);
+   if(!sample||!sample.n){
+     append(settlements,'p',sample?'No settlements recorded.':'Village records unavailable for this day.');
+     return;
+   }
+   if(sample.n>sample.rows.length)append(settlements,'small','Largest '+sample.rows.length+' of '+sample.n+' settlements');
+   for(const [name,count,food,target,beds,policy,skills,partners] of sample.rows){
+     append(settlements,'h3',name);
+     append(settlements,'p',count+' residents · '+beds+' beds · Food '+food+' / '+target+
+       (food<target?' (below reserve)':''));
+     append(settlements,'p',(policy?policy+' · ':'')+skills+' discoveries · '+partners+' trading partners');
+   }
+ }
+ function trace(event){
+   const panel=append(news,'details','');
+   append(panel,'summary',event[1]+' · Why?');
+   const seen=new Set([event[2]]);
+   let cause=event[3];
+   if(cause==null)append(panel,'p','No cause recorded.');
+   while(cause!=null){
+     const prior=byId.get(cause);
+     if(!prior||seen.has(cause)||prior[0]>event[0]){
+       append(panel,'p','Earlier evidence unavailable.');break;
+     }
+     seen.add(cause);
+     append(panel,'p','Day '+prior[0]+' · '+prior[1]);
+     event=prior;cause=prior[3];
+   }
+ }
  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
  const [prev,play,next,latest]=root.querySelectorAll('button');
  const range=root.querySelector('input'),day=root.querySelector('output');
@@ -96,9 +147,9 @@ SCRIPT = r"""
    range.setAttribute('aria-valuetext','Day '+d);
    day.textContent='Day '+d+' · '+p+' residents · '+b+' structures';
    news.replaceChildren();
-   for(const [,text] of events.filter(e=>e[0]===d)){
-     const line=document.createElement('p');line.textContent=text;news.append(line)
-   }
+   describe(i);
+   for(const event of events)if(event[0]===d)trace(event);
+   if(!news.childElementCount)append(news,'p','No retained events for this day.');
    try{
      const table=await unpack(i);if(token!==revision)return;
      cells=table;paint();
@@ -109,6 +160,9 @@ SCRIPT = r"""
    }
  }
  function seek(n){pause();show(n)}
+ base.onchange=()=>{pause();describe(+range.value)};
+ news.onclick=()=>pause();
+ settlements.parentElement.onclick=()=>pause();
  prev.onclick=()=>seek(+range.value-1);next.onclick=()=>seek(+range.value+1);
  latest.onclick=()=>seek(frames.length-1);range.oninput=()=>seek(+range.value);
  play.onclick=()=>{

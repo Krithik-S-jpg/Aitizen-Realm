@@ -22,6 +22,17 @@ def safe(actor, tick):
 def finish(world, actor, status, tick):
     task = actor.metadata.pop("community_task", None)
     if task:
+        if task["kind"]=="delivery":
+            from .human_life import promise
+            receiver=world.entities.get(task["recipient_id"])
+            from .communication_service import CommunicationService
+            from .decision_service import DecisionService
+            if (status=="Interrupted by survival needs or expiry" and tick>=task["expires"]
+                    and receiver and CommunicationService._available(receiver)
+                    and CommunicationService._available(actor) and safe(actor,tick)
+                    and not task.get("danger_interrupt") and not DecisionService._threats(world,actor)):
+                status="Expired"
+            promise(world,actor,task,status,tick)
         actor.metadata["last_community_task"] = {**task, "status": status, "finished_tick": tick}
         plan = world.movement_plans.get(str(actor.id))
         if task.get("owns_route") and plan and plan.status == MovementStatus.MOVING:
@@ -98,6 +109,9 @@ def converse(service, world, a, b, tick):
     if discuss_project(service, world, a, b, tick):
         return True
     if a.distance_squared_to(b.x, b.y) <= 2 and safe(a, tick) and safe(b, tick):
+        from .civic_life import exchange
+        if exchange(service, world, a, b, tick):
+            return True
         def deficits(actor):
             inventory = world.inventories[str(actor.id)]
             known = world.entity_knowledge[str(actor.id)].structures
@@ -109,6 +123,11 @@ def converse(service, world, a, b, tick):
         offered = next((item for item in sorted(needs_b - needs_a) if source_a.items.get(item, 0) >= 2), None)
         requested = next((item for item in sorted(needs_a - needs_b) if source_b.items.get(item, 0) >= 2), None)
         if offered and requested:
+            bond = world.social_bonds.get(f"{b.id}:{a.id}")
+            if bond and bond.trust <= -.15:
+                service.send(b.id,a.id,"I won't trade today. We need to rebuild trust first.",tick)
+                return True
+            service.send(a.id,b.id,f"One {offered} for one {requested}? I need it for the build.",tick)
             service.barter(a.id, b.id, offered, requested, tick)
             return True
     # Only invite idle, safe citizens with their own real food and a known fire.
@@ -144,7 +163,8 @@ def converse(service, world, a, b, tick):
             listener.metadata["help_site"] = str(site.id)
             service.send(listener.id, speaker.id, "I know the site now. I'll check for useful work when my needs are met.", tick)
             return True
-    return False
+    from .human_life import apprentice
+    return apprentice(service,world,a,b,tick)
 
 
 def advance_routine(decisions, world, actor, tick, threats):
@@ -152,6 +172,7 @@ def advance_routine(decisions, world, actor, tick, threats):
     if not task:
         return False
     if threats or not safe(actor, tick) or tick >= task["expires"]:
+        task["danger_interrupt"]=bool(threats)
         finish(world, actor, "Interrupted by survival needs or expiry", tick)
         return False
     if task["kind"] == "delivery":

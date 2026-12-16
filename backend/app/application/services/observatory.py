@@ -60,3 +60,20 @@ def census(world, tick, day):
     encoded = base64.b64encode(zlib.compress(json.dumps(rows,separators=(",",":")).encode(),1)).decode()
     frames.append([day,tick,population,homes,encoded])
     del frames[:-32]
+    # Keep historical totals separate from the five-field map format.
+    villages = world.legacies.get("villages", {})
+    profiles = []
+    for key, group in world.groups.items():
+        village = villages.get(key, {})
+        residents = sum(1 for uid in group.member_ids
+                        if (actor := world.entities.get(str(uid))) and actor.active)
+        profiles.append([
+            group.name, residents, round(village.get("food", 0), 1),
+            group.reserve_target, village.get("beds", 0),
+            village.get("council", {}).get("policy", ""),
+            len(village.get("knowledge", [])), len(village.get("partners", {})),
+        ])
+    profiles.sort(key=lambda row: (-row[1], row[0]))
+    archive = world.ecology.setdefault("village_census", [])
+    archive.append([day, len(profiles), profiles[:12]])
+    del archive[:-32]

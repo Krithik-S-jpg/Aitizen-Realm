@@ -80,6 +80,7 @@ class CitizenPlanner:
             memories = sorted(world.episodes.get(str(entity.id), []), key=lambda e: e.tick, reverse=True)
             observation = {"identity": entity.name, "needs": needs.model_dump(mode="json"),
                 "gender": entity.gender, "diet": entity.diet,
+                "personality": getattr(world,"legacies",{}).get("people",{}).get(str(entity.id),{}).get("character"),
                 "personal_plan": getattr(world, "legacies", {}).get("people", {}).get(str(entity.id), {}).get("plan"),
                 "ambition": entity.metadata.get("ambition"),
                 "seasonal_priority": entity.metadata.get("seasonal_priority", ""),

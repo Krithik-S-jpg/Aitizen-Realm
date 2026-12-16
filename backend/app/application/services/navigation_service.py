@@ -615,6 +615,14 @@ class NavigationService:
             for site in world.structures.values()
             if site.completed and site.condition > 20 and site.structure_type == StructureType.ROAD
         }
+        for site in world.structures.values():
+            if site.crossing_closed:
+                blocked.update(site.footprint)
+            elif site.completed and site.structure_type == StructureType.ROAD:
+                for point in site.footprint:
+                    tile = world.retrieve_tile(*point)
+                    if tile and float(tile.metadata.get("snow_cover", 0)) >= .9:
+                        blocked.add(point)
         while frontier:
             _, current = heapq.heappop(frontier)
             if current == goal:

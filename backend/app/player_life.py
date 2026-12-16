@@ -32,7 +32,7 @@ def panels(user, world, entity):
         other = world.entities.get(str(bond.target_id))
         if other is None:
             continue
-        label = 'Friend' if bond.trust >= .35 and bond.familiarity >= .25 else 'Strained' if bond.trust < 0 else 'Acquaintance'
+        label = 'Friend' if bond.trust >= .35 and bond.familiarity >= .25 else 'Rival' if bond.trust <= -.15 else 'Strained' if bond.trust < 0 else 'Acquaintance'
         cards.append('<article class="relationship"><img class="bond-portrait" loading="lazy" src="/account/portrait/'+esc(adult_base(other))+'" alt=""><strong>'+esc(other.name)+'</strong><span class="badge">'+label+'</span><p class="muted">Familiarity '+str(round(bond.familiarity*100))+'% · Trust '+str(round(bond.trust*100))+'%</p><small class="muted">'+str(bond.interactions)+' recorded interactions · Tick '+str(bond.last_interaction_tick)+'</small></article>')
         if len(cards) >= 12:
             break

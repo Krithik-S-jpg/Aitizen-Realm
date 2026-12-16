@@ -28,7 +28,10 @@ class SocietyService:
         bond = world.social_bonds.setdefault(
             key, SocialBond(source_id=source_id, target_id=target_id)
         )
+        from .human_life import relationship
+        previous = bond.trust, bond.familiarity
         bond.interact(tick, 0.035 if positive else -0.08)
+        relationship(world, bond, tick, previous)
         return bond
 
     def advance_all(self, tick: int) -> None:

@@ -144,7 +144,10 @@ class CommunicationService:
         sender.metadata["handoff"] = {"id": str(message.id), "item": item, "amount": amount, "recipient_id": str(recipient.id)}
         if self._society is not None:
             bond = self._society.register_interaction(recipient.id, sender.id, tick)
+            from .human_life import relationship
+            previous = bond.trust, bond.familiarity
             bond.trust = min(1.0, bond.trust + 0.08)
+            relationship(world, bond, tick, previous)
         self._memory.remember(recipient.id, EpisodeType.COMMUNICATION, tick,
                               f"{sender.name} helped me with {amount:g} {item}.", 0.8,
                               {"message_id": str(message.id), "item": item, "amount": amount,
@@ -172,6 +175,7 @@ class CommunicationService:
             recipient = min(nearby, key=lambda e: (
                 -(world.social_bonds.get(f"{sender.id}:{e.id}").trust
                   if f"{sender.id}:{e.id}" in world.social_bonds else 0),
+                -world.legacies.get("people",{}).get(str(e.id),{}).get("character",{}).get("reliability",50),
                 sender.distance_squared_to(e.x, e.y), str(e.id)))
             sender.metadata["next_conversation_tick"] = recipient.metadata["next_conversation_tick"] = tick + 24
             if converse(self, world, sender, recipient, tick):

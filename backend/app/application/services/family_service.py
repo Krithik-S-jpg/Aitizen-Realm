@@ -205,6 +205,10 @@ def care(world, child, actors, tick):
     if home and child.distance_squared_to(home.x,home.y) <= 2:
         child.needs.body_temperature_c += (37-child.needs.body_temperature_c)*.1
     if stage(child) in {"child", "teen"} and tick % 12 == 0:
+        from .human_life import teach
+        for skill in sorted(guardian.skills,key=lambda s:(-guardian.skills[s],s)):
+            if teach(world,guardian,child,skill,tick,family=True):
+                break
         guardian.metadata["teaching_animation_until"] = tick+3
         for skill, level in guardian.skills.items():
             child.skills[skill] = max(child.skills.get(skill, 0), min(level, child.skills.get(skill,0)+.05))
